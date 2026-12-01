@@ -58,6 +58,18 @@ npm run agent -- review --project artifacts/agent/my-pond --views sheet --footpr
 
 查看[使用说明与迭代记录](docs/13-headless-agent.md)和[荷塘成品六视角](artifacts/agent/pond-128/preview/contact-sheet.png)。
 
+## 延时摄影
+
+- 手动建模可在顶栏开启「录帧」，或按「下一帧」只记录下一次有效操作。画笔拖动以一次笔画为单位，撤销、重做和使用中的材质修改也能记录。
+- AI 建模时在单条操作加 `"capture": true`，可用 `"captureLabel"` 加一句说明。`apply --capture` 让批次默认抓帧，单条操作可用 `"capture": false` 跳过。多批次可共用 `--capture-focus x0,y0,z0,x1,y1,z1` 锁定取景范围。
+- 轴测 PNG 的底栏显示操作、方块数量和位置。帧保存在工程 JSON 中。浏览器「导出 → 延时摄影」可下载单帧或导出 WebM。自动快照仍只保存可编辑场景。
+- CLI 可用 FFmpeg 导出 MP4，并把所有原始 PNG 一并导出。
+
+```powershell
+npm run agent -- apply --project artifacts/agent/frost-swallow --file examples/scifi-frost-swallow/ops.json --fresh
+npm run agent -- export --project artifacts/agent/frost-swallow --kind timelapse --fps 2 --hold 3 --frames artifacts/agent/frost-swallow/frames
+```
+
 ## 操作
 
 | 操作 | 按键 |

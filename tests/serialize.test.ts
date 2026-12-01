@@ -18,6 +18,17 @@ function sample(): ProjectData {
 }
 
 describe('project serialization', () => {
+  it('preserves recorded PNG order and accepts projects without a timelapse', () => {
+    const project = sample();
+    const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+Xsp8AAAAASUVORK5CYII=';
+    const legacy = serializeProject(project);
+    project.timelapse = [{ caption: '手动 · 放置', png }, { caption: 'AI · box', png }];
+    expect(parseProject(legacy).timelapse).toBeUndefined();
+    expect(parseProject(serializeProject(project)).timelapse).toEqual(project.timelapse);
+    expect(() => parseProject({ ...legacy, timelapse: [{ caption: 'bad', png: 'https://localhost/a.png' }] }))
+      .toThrow('延时摄影第 1 帧无效');
+  });
+
   it('round-trips voxels, materials and hotbar', () => {
     const original = sample();
     const file = serializeProject(original);

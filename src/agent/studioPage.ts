@@ -2,6 +2,7 @@ import { parseProject } from '../core/serialize';
 import type { Box3 } from './geometry';
 import { StudioRenderer, type StudioMode, type StudioOptions, type StudioPreset } from './render/studio';
 import { presetById, type CameraOptions } from './views';
+import { TimelapseCapture } from '../render/timelapseCapture';
 
 const LIGHTING: Record<string, Omit<StudioOptions, 'showGround'> & { hdr: StudioPreset }> = {
   studio: { hdr: 'studio', background: '#141b1f', exposure: 1.02, environment: 0.6, ambient: 0.12, toneMapping: 'aces',
@@ -55,6 +56,7 @@ function canvas2d(width: number, height: number) {
 
 class StudioPage {
   private studio: StudioRenderer | null = null;
+  private timelapse: TimelapseCapture | null = null;
   private bounds: Box3 | null = null;
   private readonly frames = new Map<string, Frame>();
 
@@ -135,9 +137,17 @@ class StudioPage {
     return { dataUrl: canvas.toDataURL('image/png'), width, height };
   }
 
+  captureTimelapse(input: unknown, caption: string, index: number, focus?: Box3) {
+    const project = parseProject(input);
+    this.timelapse ??= new TimelapseCapture();
+    return this.timelapse.capture(project.world, project.materials, caption, index, focus);
+  }
+
   dispose(): void {
     this.studio?.dispose();
     this.studio = null;
+    this.timelapse?.dispose();
+    this.timelapse = null;
     this.bounds = null;
     this.frames.clear();
   }
@@ -195,6 +205,8 @@ export function mountStudioPage(): void {
     load: (config: LoadConfig) => page.load(config),
     render: (view: string, options?: CameraOptions) => page.render(view, options),
     sheet: (options: { cols?: number; tileWidth?: number; tileHeight?: number }) => page.sheet(options),
+    captureTimelapse: (input: unknown, caption: string, index: number, focus?: Box3) =>
+      page.captureTimelapse(input, caption, index, focus),
     dispose: () => page.dispose(),
   } });
 }

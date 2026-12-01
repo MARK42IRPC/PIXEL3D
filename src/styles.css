@@ -2398,6 +2398,17 @@ kbd {
   min-width: 210px;
 }
 
+.timelapse-options .inline-input {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.timelapse-options .inline-input select {
+  min-width: 0;
+  max-width: min(280px, 42vw);
+}
+
 .export-panel .panel-footer {
   flex-shrink: 0;
   justify-content: flex-end;

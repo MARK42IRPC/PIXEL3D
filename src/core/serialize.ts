@@ -9,6 +9,7 @@ import {
   type MaterialDef,
 } from './materials';
 import { VoxelWorld } from './voxelWorld';
+import { readTimelapse, type TimelapseFrame } from './timelapse';
 
 export const PROJECT_FORMAT = 'pixel3d';
 export const PROJECT_VERSION = 1;
@@ -26,6 +27,7 @@ export interface ProjectFile {
   materials: MaterialDef[];
   hotbar: HotbarState;
   chunks: Array<{ c: [number, number, number]; encoding: 'u8-base64'; data: string }>;
+  timelapse?: TimelapseFrame[];
 }
 
 export interface ProjectData {
@@ -34,6 +36,7 @@ export interface ProjectData {
   materials: MaterialDef[];
   hotbar: HotbarState;
   world: VoxelWorld;
+  timelapse?: TimelapseFrame[];
 }
 
 export function serializeProject(data: ProjectData): ProjectFile {
@@ -55,6 +58,7 @@ export function serializeProject(data: ProjectData): ProjectFile {
     materials: data.materials.map(cloneMaterial),
     hotbar: { slots: [...data.hotbar.slots], active: data.hotbar.active },
     chunks,
+    ...(data.timelapse?.length ? { timelapse: data.timelapse.slice() } : {}),
   };
 }
 
@@ -115,7 +119,8 @@ export function parseProject(input: unknown): ProjectData {
       ? Math.min(100, file.settings.voxelSizeMm)
       : 1;
 
-  return { name, settings: { voxelSizeMm }, materials, hotbar, world };
+  const timelapse = readTimelapse(file.timelapse);
+  return { name, settings: { voxelSizeMm }, materials, hotbar, world, ...(timelapse?.length ? { timelapse } : {}) };
 }
 
 export function emptyProject(name = 'untitled'): ProjectData {

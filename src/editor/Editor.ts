@@ -32,6 +32,8 @@ import {
 } from '../core/materials';
 import { emptyProject, parseProject, serializeProject, type ProjectData } from '../core/serialize';
 import type { VoxelWorld } from '../core/voxelWorld';
+import type { TimelapseFrame } from '../core/timelapse';
+import { TimelapseCapture } from '../render/timelapseCapture';
 import { buildDemoScene } from './demo';
 import { VoxelRenderer, type CameraMode, type VoxelHit, type VoxelRendererOptions } from '../render/VoxelRenderer';
 import type { HdriPreset } from '../render/environment';
@@ -46,6 +48,7 @@ import {
 } from '../core/autosave';
 
 export type RenderMode = 'raster' | 'raytracing';
+export interface EditOptions { capture?: boolean }
 
 export type MaterialPatch = Partial<Omit<MaterialDef, 'id' | 'randomization'>> & {
   randomization?: Partial<MaterialRandomization>;
@@ -88,6 +91,7 @@ export interface EditorSnapshot {
   triangles: number;
   fps: number;
   voxelSizeMm: number;
+  timelapse: { recording: boolean; next: boolean; count: number };
   /** Local autosave state, shown in the export dialog's restore list. */
   autosave: {
     enabled: boolean;
@@ -136,6 +140,9 @@ export class Editor {
   private autosaveError: string | null = null;
   /** Autosave entries are cached because reading localStorage on every snapshot is slow. */
   private autosaveEntries: AutosaveEntry[] = [];
+  private timelapseCapture: TimelapseCapture | null = null;
+  private recordTimelapse = false;
+  private captureNext = false;
 
   constructor() {
     this.project = emptyProject('untitled');
@@ -207,6 +214,8 @@ export class Editor {
 
   unmount(): void {
     this.stopAutosave();
+    this.timelapseCapture?.dispose();
+    this.timelapseCapture = null;
     this.renderer?.dispose();
     this.renderer = null;
     this.container = null;
@@ -279,6 +288,9 @@ export class Editor {
       triangles: this.triangles,
       fps: this.fps,
       voxelSizeMm: this.project.settings.voxelSizeMm,
+      timelapse: {
+        recording: this.recordTimelapse, next: this.captureNext, count: this.project.timelapse?.length ?? 0,
+      },
       autosave: {
         enabled: this.autosaveEnabled,
         intervalMs: AUTOSAVE_INTERVAL_MS,
@@ -438,7 +450,7 @@ export class Editor {
   }
 
   /** Closes the current stroke so it becomes one undo step. */
-  commitStroke(): void {
+  commitStroke(options?: EditOptions): void {
     if (!this.stroke) return;
     const changes: VoxelChange[] = [];
     for (const [key, before] of this.lastBefore) {
@@ -449,19 +461,66 @@ export class Editor {
     this.history.push(changes);
     this.stroke = null;
     this.lastBefore.clear();
+    if (changes.length && this.shouldCapture(options)) {
+      const placed = changes.reduce((count, { before }) => count + Number(before === 0), 0);
+      const removed = changes.length - placed;
+      const shape = this.brushLabelText();
+      const action = placed && removed ? `放置 ${placed} / 移除 ${removed}` : placed ? '放置' : '移除';
+      this.captureTimelapse(`手动 · ${action}（${shape}）`, changes, options);
+    }
     this.schedule();
   }
 
-  undo(): void {
+  undo(options?: EditOptions): void {
+    const changes = this.history.nextUndoChanges;
     if (!this.history.undo(this.project.world)) return;
     this.refreshScene();
     this.flash('已撤销');
+    this.captureTimelapse('手动 · 撤销', changes, options);
   }
 
-  redo(): void {
+  redo(options?: EditOptions): void {
+    const changes = this.history.nextRedoChanges;
     if (!this.history.redo(this.project.world)) return;
     this.refreshScene();
     this.flash('已重做');
+    this.captureTimelapse('手动 · 重做', changes, options);
+  }
+
+  toggleTimelapseRecording(): void {
+    this.recordTimelapse = !this.recordTimelapse;
+    this.schedule();
+  }
+
+  toggleNextTimelapseFrame(): void {
+    this.captureNext = !this.captureNext;
+    this.schedule();
+  }
+
+  get timelapseFrames(): readonly TimelapseFrame[] {
+    return this.project.timelapse ?? [];
+  }
+
+  private shouldCapture(options?: EditOptions): boolean {
+    return options?.capture ?? (this.recordTimelapse || this.captureNext);
+  }
+
+  private captureTimelapse(label: string, changes?: readonly VoxelChange[], options?: EditOptions): void {
+    if (!this.shouldCapture(options)) return;
+    const first = changes?.[0];
+    const count = changes?.length ?? 0;
+    const cells = first ? ` · ${count.toLocaleString()} 格 · (${first.x}, ${first.y}, ${first.z})${count > 1 ? ' 等' : ''}` : '';
+    try {
+      this.timelapseCapture ??= new TimelapseCapture();
+      const frames = this.project.timelapse ??= [];
+      frames.push(this.timelapseCapture.capture(this.project.world, this.project.materials, label + cells, frames.length));
+      this.captureNext = false;
+    } catch (error) {
+      this.timelapseCapture?.dispose();
+      this.timelapseCapture = null;
+      this.flash(`延时摄影抓帧失败：${error instanceof Error ? error.message : String(error)}`);
+    }
+    this.schedule();
   }
 
   private refreshScene(): void {
@@ -521,9 +580,11 @@ export class Editor {
     return this.inventoryOpen;
   }
 
-  updateMaterial(id: number, patch: MaterialPatch): void {
+  updateMaterial(id: number, patch: MaterialPatch, options?: EditOptions): void {
     const material = this.project.materials.find((item) => item.id === id);
     if (!material) return;
+    const usage = this.project.world.materialCounts.get(id) ?? 0;
+    const before = usage && this.shouldCapture(options) ? JSON.stringify(material) : undefined;
     if (patch.name !== undefined) material.name = String(patch.name).slice(0, 64);
     if (patch.baseColor !== undefined) material.baseColor = normalizeColor(patch.baseColor);
     if (patch.metallic !== undefined) material.metallic = clamp01(patch.metallic);
@@ -547,6 +608,9 @@ export class Editor {
     }
     this.renderer?.setMaterials(this.project.materials);
     this.renderer?.refreshAll();
+    if (before !== undefined && before !== JSON.stringify(material)) {
+      this.captureTimelapse(`手动 · 修改材质「${material.name}」 · ${usage.toLocaleString()} 格`, undefined, options);
+    }
     this.schedule();
   }
 
@@ -691,7 +755,7 @@ export class Editor {
   newProject(): void {
     const created = emptyProject('untitled');
     this.project = created;
-    this.history = new History(HISTORY_LIMIT);
+    this.resetProjectHistory();
     this.hovered = null;
     this.locked = false;
     this.raytrace = null;
@@ -708,7 +772,7 @@ export class Editor {
     buildDemoScene(created.world);
     this.project = created;
     this.project.name = 'demo';
-    this.history = new History(HISTORY_LIMIT);
+    this.resetProjectHistory();
     this.raytrace = null;
     this.raytraceBackend = null;
     this.renderer?.setWorld(created.world);
@@ -725,13 +789,21 @@ export class Editor {
   loadProjectText(text: string): void {
     const parsed = parseProject(JSON.parse(text));
     this.project = parsed;
-    this.history = new History(HISTORY_LIMIT);
+    this.resetProjectHistory();
     this.hovered = null;
     this.renderer?.setWorld(parsed.world);
     this.renderer?.setMaterials(parsed.materials);
     this.renderer?.refreshAll();
     this.flash(`已打开 ${parsed.name}`);
     this.schedule();
+  }
+
+  private resetProjectHistory(): void {
+    this.history = new History(HISTORY_LIMIT);
+    this.stroke = null;
+    this.lastBefore.clear();
+    this.captureNext = false;
+    this.recordTimelapse = false;
   }
 
   // ---- autosave -------------------------------------------------------
@@ -814,7 +886,7 @@ export class Editor {
     try {
       const parsed = readAutosave(storage, id);
       this.project = parsed;
-      this.history = new History(HISTORY_LIMIT);
+      this.resetProjectHistory();
       this.hovered = null;
       this.renderer?.setWorld(parsed.world);
       this.renderer?.setMaterials(parsed.materials);

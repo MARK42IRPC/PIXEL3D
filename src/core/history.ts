@@ -63,6 +63,14 @@ export class History {
     return this.cursor < this.stack.length;
   }
 
+  get nextUndoChanges(): readonly VoxelChange[] | undefined {
+    return this.stack[this.cursor - 1];
+  }
+
+  get nextRedoChanges(): readonly VoxelChange[] | undefined {
+    return this.stack[this.cursor];
+  }
+
   get depth(): number {
     return this.cursor;
   }

@@ -33,8 +33,9 @@ export async function startHarness({ logLevel = 'error' } = {}) {
     async openBrowser({ file, kind }) {
       if (activeHttp) throw new Error('当前 harness 已有浏览器任务');
       if (kind !== 'studio' && kind !== 'glb') throw new Error('未知的浏览器页面');
-      const source = path.resolve(file);
-      if (!(await stat(source)).isFile()) throw new Error('浏览器资源必须是普通文件');
+      const source = file === undefined ? null : path.resolve(file);
+      if (!source && kind === 'glb') throw new Error('GLB 回读需要输入文件');
+      if (source && !(await stat(source)).isFile()) throw new Error('浏览器资源必须是普通文件');
       if (activeHttp) throw new Error('当前 harness 已有浏览器任务');
       const asset = `/__pixel3d_asset/${randomUUID()}/${kind === 'glb' ? 'model.glb' : 'model.json'}`;
       const entry = `/tools/agent/studio/${kind}.html`;
@@ -44,7 +45,7 @@ export async function startHarness({ logLevel = 'error' } = {}) {
         if (req.method !== 'GET' && req.method !== 'HEAD') return notFound();
         const pathname = req.url?.split('?')[0] ?? '';
         if (pathname === '/favicon.ico') return res.writeHead(204).end();
-        if (pathname === asset) {
+        if (source && pathname === asset) {
           const type = kind === 'glb' ? 'model/gltf-binary' : 'application/json';
           void sendFile(req, res, source, type).catch(notFound);
           return;

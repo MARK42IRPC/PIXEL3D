@@ -109,7 +109,9 @@ export function writeAutosave(
   project: ProjectData,
   now = Date.now(),
 ): AutosaveEntry | null {
-  const file = serializeProject(project);
+  // Full PNG sequences use the portable project file. Keep localStorage
+  // snapshots small enough to continue saving the editable scene.
+  const file = serializeProject({ ...project, timelapse: undefined });
   const payload = JSON.stringify(file);
   const entry: AutosaveEntry = {
     id: autosaveIdFor(project.name, now),

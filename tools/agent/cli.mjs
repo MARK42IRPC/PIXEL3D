@@ -18,12 +18,12 @@ const cameraFlags = { views: STR, size: STR, zoom: STR, focus: STR, target: STR,
 const previewFlags = { ...cameraFlags, mode: STR, lighting: STR, exposure: STR, 'no-ground': BOOL, cols: STR, tile: STR };
 const commands = {
   init: [init, { name: STR, from: STR, palette: STR, force: BOOL, mm: STR }],
-  apply: [apply, { file: STR, op: STR, fresh: BOOL, 'dry-run': BOOL, protect: STR, label: STR, name: STR }],
+  apply: [apply, { file: STR, op: STR, fresh: BOOL, 'dry-run': BOOL, protect: STR, label: STR, name: STR, capture: BOOL, 'capture-focus': STR }],
   preview: [preview, previewFlags],
   art: [art, previewFlags],
   review: [review, { ...previewFlags, 'no-render': BOOL, footprint: STR, 'min-score': STR, 'max-detached': STR, profile: STR, 'expected-islands': STR }],
   inspect: [inspect, { slice: STR, region: STR, profile: STR, palette: BOOL, islands: BOOL }],
-  export: [exportFile, { kind: STR, out: STR, texels: STR, 'no-atlas': BOOL, mm: STR, split: BOOL, bake: BOOL, bevel: STR, samples: STR, bounces: STR }],
+  export: [exportFile, { kind: STR, out: STR, texels: STR, 'no-atlas': BOOL, mm: STR, split: BOOL, bake: BOOL, bevel: STR, samples: STR, bounces: STR, fps: STR, hold: STR, frames: STR }],
   verify: [verify, { ...cameraFlags, file: STR }],
   history: [history, { action: STR, step: STR }],
   help: [help, { ops: BOOL }],
@@ -128,7 +128,9 @@ async function init(flags, paths) {
     const source = flags.from ? readProject(parseJson(readText(path.resolve(flags.from)), flags.from)) : undefined;
     const builder = await makeBuilder(harness, source, palette);
     const name = validName(flags.name ?? source?.name ?? path.basename(paths.dir));
-    const checkpoint = commitScene(paths, old, projectFile(toProjectFile, builder, name, source, mm ?? source?.voxelSizeMm), 'init');
+    const file = projectFile(toProjectFile, builder, name, source, mm ?? source?.voxelSizeMm);
+    if (source?.timelapse?.length) file.timelapse = source.timelapse;
+    const checkpoint = commitScene(paths, old, file, 'init');
     output(flags, { ok: true, scene: relativeToRoot(paths.scene), name, voxels: builder.world.voxelCount, snapshot: checkpoint && relativeToRoot(checkpoint.file) },
       `已创建 ${relativeToRoot(paths.scene)} · ${name} · ${builder.world.voxelCount} 体素`);
   });
@@ -177,6 +179,7 @@ async function apply(flags, paths) {
   const started = Date.now();
   const batch = readBatch(flags);
   const protect = boxFlag(flags.protect, '--protect');
+  const captureFocus = boxFlag(flags['capture-focus'], '--capture-focus');
   if (flags.fresh && protect) throw new Error('--fresh 会重建整个场景，不能同时使用 --protect');
   if (!batch.ops.length && !batch.materials.length) throw new Error('批次没有操作或材质修改');
   batch.materials.forEach(validateSeed);
@@ -187,29 +190,60 @@ async function apply(flags, paths) {
     const { readProject, toProjectFile } = await harness.load('/src/agent/project.ts');
     const { executeBatch } = await harness.load('/src/agent/ops.ts');
     const source = old === null ? undefined : readProject(parseJson(old, paths.scene));
+    const name = validName(flags.name ?? batch.name ?? source?.name ?? path.basename(paths.dir));
     const builder = await makeBuilder(harness, source);
     const before = builder.world.voxelCount;
     if (flags.fresh) builder.world.clear();
     if (protect) builder.protect(protect);
     for (const seed of batch.materials) builder.ensureMaterial(seed);
-    const result = batch.ops.length ? executeBatch(builder, batch.ops) : { ok: true, results: [] };
+    const capture = !flags['dry-run'] && batch.ops.some((op) => op?.capture ?? flags.capture);
+    const snapshots = [];
+    let framing = null;
+    let snapshotBytes = 0;
+    const unionBox = capture ? (await harness.load('/src/agent/geometry.ts')).unionBox : null;
+    const afterOperation = capture ? (op, result) => {
+      if (!(op.capture ?? flags.capture)) return;
+      const project = projectFile(toProjectFile, builder, name, source);
+      snapshotBytes += project.chunks.length * 44_000;
+      if (snapshotBytes > 192 * 1024 * 1024) throw new Error('批次的抓帧场景过多，请拆分批次或只选关键操作抓帧');
+      const bounds = builder.world.bounds();
+      if (bounds) framing = framing ? unionBox(framing, bounds) : bounds;
+      const area = result.box ? ` · [${result.box.min.join(',')}]–[${result.box.max.join(',')}]` : '';
+      const label = op.captureLabel ?? result.label;
+      const caption = `AI · ${op.op}${label ? ` / ${label}` : ''} · 写入 ${result.placed} 格 / 移除 ${result.removed} 格${area}`;
+      snapshots.push({ project, caption });
+    } : undefined;
+    const result = batch.ops.length ? executeBatch(builder, batch.ops, { afterOperation }) : { ok: true, results: [] };
     if (!result.ok) {
       output(flags, { ok: false, error: result.error, errorIndex: result.errorIndex ?? result.results.length }, `批操作失败：${result.error}。未写入工程。`);
       process.exitCode = 1;
       return;
     }
-    const name = validName(flags.name ?? batch.name ?? source?.name ?? path.basename(paths.dir));
-    const checkpoint = flags['dry-run'] ? null : commitScene(paths, old, projectFile(toProjectFile, builder, name, source), flags.label ?? 'apply');
+    const file = projectFile(toProjectFile, builder, name, source);
+    const existingFrames = flags.fresh ? [] : (source?.timelapse ?? []);
+    let captured = [];
+    if (snapshots.length) {
+      const { renderTimelapse } = await import('./render.mjs');
+      const { TIMELAPSE_WIDTH, TIMELAPSE_HEIGHT } = await harness.load('/src/core/timelapse.ts');
+      captured = await renderTimelapse({
+        harness, snapshots, startIndex: existingFrames.length, focus: captureFocus ?? framing,
+        width: TIMELAPSE_WIDTH, height: TIMELAPSE_HEIGHT,
+      });
+    }
+    if (existingFrames.length || captured.length) file.timelapse = [...existingFrames, ...captured];
+    const checkpoint = flags['dry-run'] ? null : commitScene(paths, old, file, flags.label ?? 'apply');
     const voxels = builder.world.voxelCount;
     const data = {
       ok: true, scene: relativeToRoot(paths.scene), dryRun: Boolean(flags['dry-run']), name, bounds: builder.world.bounds(),
       before, voxels, delta: voxels - before, elapsedMs: Date.now() - started,
+      captured: captured.length, timelapseFrames: file.timelapse?.length ?? 0,
       snapshot: checkpoint && { step: checkpoint.index, file: relativeToRoot(checkpoint.file) },
       ops: result.results.map(({ terrain, ...op }) => op),
     };
     const lines = data.ops.slice(0, 12).map((op) => `  [${op.index}] ${op.label ?? op.op}  写 ${op.placed} / 删 ${op.removed}`);
     if (data.ops.length > lines.length) lines.push(`  其余 ${data.ops.length - lines.length} 组见 --json`);
     if (data.snapshot) lines.push(`  可恢复快照 ${padding(data.snapshot.step)} · ${data.snapshot.file}`);
+    if (captured.length) lines.push(`  延时摄影新增 ${captured.length} 帧，工程共 ${data.timelapseFrames} 帧`);
     output(flags, data, `${data.dryRun ? '试运行' : '已写入'} ${data.scene} · ${data.ops.length} 组操作 · 体素 ${before} → ${voxels} · ${data.elapsedMs} ms\n${lines.join('\n')}`.trimEnd());
   });
 }
@@ -491,13 +525,15 @@ function resolveSplitTarget(flags, paths, projectName, kind) {
 }
 
 async function exportFile(flags, paths) {
-  const kind = choose(flags.kind, 'glb', ['glb', 'stl', 'pixel3d'], '--kind');
+  const kind = choose(flags.kind, 'glb', ['glb', 'stl', 'pixel3d', 'timelapse'], '--kind');
   if (kind !== 'glb' && (flags.texels || flags['no-atlas'] || flags.bake || flags.bevel !== undefined || flags.samples !== undefined || flags.bounces !== undefined)) {
     throw new Error('--texels / --no-atlas / --bake / --bevel / --samples / --bounces 只适用于 GLB');
   }
   if (flags.texels && flags['no-atlas']) throw new Error('--texels 和 --no-atlas 不能同时使用');
   if (flags.bake && flags['no-atlas']) throw new Error('--bake 和 --no-atlas 不能同时使用');
   if (flags.mm !== undefined && kind !== 'stl') throw new Error('--mm 只适用于 STL');
+  if (kind !== 'timelapse' && [flags.fps, flags.hold, flags.frames].some((value) => value !== undefined)) throw new Error('--fps / --hold / --frames 只适用于延时摄影');
+  if (kind === 'timelapse' && flags.split) throw new Error('延时摄影按整个工程导出');
   const texels = numberFlag(flags.texels, '--texels', 1, 32, true);
   const bevel = numberFlag(flags.bevel, '--bevel', 0, 0.25);
   const samples = numberFlag(flags.samples, '--samples', 1, 65536, true);
@@ -510,6 +546,20 @@ async function exportFile(flags, paths) {
   await usingHarness(async (harness) => {
     const { parseProject, serializeProject } = await harness.load('/src/core/serialize.ts');
     const scene = parseProject(json);
+    if (kind === 'timelapse') {
+      const { encodeTimelapse } = await import('./timelapse.mjs');
+      const { frameFileName } = await harness.load('/src/core/timelapse.ts');
+      const fps = numberFlag(flags.fps, '--fps', 1, 24, true) ?? 4;
+      const hold = numberFlag(flags.hold, '--hold', 0, 60) ?? 2;
+      const target = path.resolve(flags.out ?? path.join(paths.exports, `${basename(scene.name)}-timelapse.mp4`));
+      const frameDir = flags.frames === undefined ? undefined : path.resolve(flags.frames);
+      const bytes = encodeTimelapse({ frames: scene.timelapse, target, frameDir, frameFileName, fps, hold });
+      output(flags, {
+        ok: true, file: relativeToRoot(target), bytes, frames: scene.timelapse.length, fps, hold,
+        frameDir: frameDir && relativeToRoot(frameDir),
+      }, `已导出 ${relativeToRoot(target)} · ${scene.timelapse.length} 张 PNG · ${fps} 帧/秒`);
+      return;
+    }
     if (flags.split) {
       const { splitProjectByIslands, formatSplitFilename } = await harness.load('/src/core/export/splitIslands.ts');
       const parts = splitProjectByIslands(scene);
@@ -631,17 +681,20 @@ async function help(flags) {
   }
   output(flags, { ok: true, commands: Object.keys(commands), defaultProject: relativeToRoot(DEFAULT_PROJECT) }, `PIXEL3D 无头建模 · npm run agent -- <命令>
   init    [--name 名称] [--from 原工程.pixel3d.json] [--palette nature|default]
-  apply   --file ops.json | --op JSON [--fresh] [--dry-run] [--label 名称] [--protect x0,y0,z0,x1,y1,z1]
+  apply   --file ops.json | --op JSON [--fresh] [--dry-run] [--capture] [--capture-focus x0,y0,z0,x1,y1,z1]
   preview [--views sheet] [--size 960x720] [--mode pbr|clay|albedo] [--lighting studio|golden|sunset|overcast|night] [--tight]
   art     [--size 1200x900]  生成美术总监审查包：六视角 + 主视/侧视/背视/顶视(素模) + 最大孤岛特写
   review  同 preview，可加 --no-render --profile landscape|prop|hard-surface --footprint 128x128 --min-score 90 --max-detached 0 --expected-islands N
   inspect [--palette] [--islands] [--slice=0 --region x0,y0,z0,x1,y1,z1] [--profile x,z]
-  export  [--kind glb|pixel3d|stl] [--texels 2 | --no-atlas] [--bake --samples 32 --bounces 8 --bevel 0.25] [--split] [--out 文件或目录]
+  export  [--kind glb|pixel3d|stl|timelapse] [--out 文件或目录]
+          延时摄影：export --kind timelapse [--fps 4] [--hold 2] [--frames PNG目录]
+          GLB： [--texels 2 | --no-atlas] [--bake --samples 32 --bounces 8 --bevel 0.25] [--split]
   verify  [--file 成品.glb] [--views hero,closeup] [--out 目录]
   history [--action list|undo|restore] [--step 序号]
   help    [--ops]
 全局参数 --project 目录（默认 ${relativeToRoot(DEFAULT_PROJECT)}）、--json。
 预览参数 --out 目录、--focus x0,y0,z0,x1,y1,z1、--target x,y,z、--azimuth 度、--elevation 度、--zoom 倍率、--exposure 曝光。
+AI 单条操作可设置 "capture": true/false 和 "captureLabel": "字幕"；--capture 设置批次默认值。
 视角 hero,front,side,back,top,topdown,low,closeup,isometric；组合 sheet,turnaround,eye,plan。
 操作范例 examples/pond-lotus-tree/ops.json。详细文档 docs/13-headless-agent.md。`);
 }

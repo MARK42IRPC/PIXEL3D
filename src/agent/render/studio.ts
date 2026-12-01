@@ -94,11 +94,16 @@ export class StudioRenderer {
         preset = 'room';
       }
     }
+    this.setRoomEnvironment();
+    return preset;
+  }
+
+  setRoomEnvironment(): void {
+    this.environmentTarget?.dispose();
     const room = new RoomEnvironment();
     this.environmentTarget = this.pmrem.fromScene(room, 0.04);
     room.dispose();
     this.scene.environment = this.environmentTarget.texture;
-    return preset;
   }
 
   setWorld(world: VoxelWorld, materialDefs: MaterialDef[], bounds: Box3, mode: StudioMode) {
@@ -176,10 +181,22 @@ export class StudioRenderer {
       this.renderer.shadowMap.enabled = true;
     }
     this.renderer.render(this.scene, camera);
+    this.checkDrawing();
+    return mask;
+  }
+
+  renderImage(view: string, bounds: Box3, options: CameraOptions = {}): HTMLCanvasElement {
+    const canvas = this.renderer.domElement;
+    const aspect = canvas.width / canvas.height;
+    this.renderer.render(this.scene, makeCamera(cameraFor(bounds, view, { ...options, aspect }), aspect));
+    this.checkDrawing();
+    return canvas;
+  }
+
+  private checkDrawing(): void {
     const gl = this.renderer.getContext();
     const error = gl.getError();
     if (gl.isContextLost() || error) throw new Error(`WebGL 绘制失败（${error}）`);
-    return mask;
   }
 
   dispose(): void {

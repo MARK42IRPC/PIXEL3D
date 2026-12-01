@@ -122,7 +122,7 @@ export function validateOp(value: unknown, terrainArea = 0): { op: Op; work: num
   const name = (value as { op: unknown }).op;
   if (typeof name !== 'string' || !Object.hasOwn(schemas, name)) return fail('op', '未知操作名');
   const [required, optional] = schemas[name as Op['op']];
-  object(value, name, { op: choice(name), ...required }, optional);
+  object(value, name, { op: choice(name), ...required }, { ...optional, capture: bool, captureLabel: text(100) });
   const op = value as Op;
   if (op.op === 'cylinder' && op.innerRadius !== undefined && op.innerRadius >= op.radius) fail('cylinder.innerRadius', '必须小于 radius');
   if (op.op === 'disc' && op.innerRadius !== undefined && op.innerRadius >= op.radius) fail('disc.innerRadius', '必须小于 radius');

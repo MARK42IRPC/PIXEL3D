@@ -36,8 +36,8 @@ describe('headless CLI workspace transaction', () => {
           { op: 'box', a: [0, 1, 0], b: [0, 1, 0], mat: 'test_amber' },
         ],
       }));
-      const dry = JSON.parse(run(project, 'apply', '--file', ops, '--dry-run'));
-      expect(dry).toMatchObject({ ok: true, dryRun: true, before: 0, voxels: 10 });
+      const dry = JSON.parse(run(project, 'apply', '--file', ops, '--dry-run', '--capture'));
+      expect(dry).toMatchObject({ ok: true, dryRun: true, before: 0, voxels: 10, captured: 0 });
       expect(readFileSync(scene, 'utf8')).toBe(original);
 
       const invalid = path.join(parent, 'invalid.json');
@@ -61,9 +61,9 @@ describe('headless CLI workspace transaction', () => {
       expect(inspect.stats.voxels).toBe(10);
 
       const added = path.join(parent, 'patch.json');
-      writeFileSync(added, JSON.stringify([{ op: 'box', a: [8, 0, 8], b: [8, 0, 8], mat: 'grass_mid' }]));
-      const patch = JSON.parse(run(project, 'apply', '--file', added));
-      expect(patch).toMatchObject({ ok: true, before: 10, voxels: 11 });
+      writeFileSync(added, JSON.stringify([{ op: 'box', a: [8, 0, 8], b: [8, 0, 8], mat: 'grass_mid', capture: false }]));
+      const patch = JSON.parse(run(project, 'apply', '--file', added, '--capture'));
+      expect(patch).toMatchObject({ ok: true, before: 10, voxels: 11, captured: 0 });
       expect(patch.snapshot.step).toBe(2);
       const undo = JSON.parse(run(project, 'history', '--action', 'undo'));
       expect(undo).toMatchObject({ ok: true, step: 2 });

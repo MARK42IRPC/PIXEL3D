@@ -44,6 +44,16 @@ export function TopBar({ onExport, onMenu }: TopBarProps) {
       </div>
 
       <div className="topbar-actions">
+        <button type="button" className={`settings-toggle${state.timelapse.recording ? ' active' : ''}`}
+          aria-label="连续抓帧" aria-pressed={state.timelapse.recording}
+          title="延时摄影 · 每次完成建模操作时抓帧" onClick={() => editor.toggleTimelapseRecording()}>
+          录帧{state.timelapse.count > 0 ? ` · ${state.timelapse.count}` : ''}
+        </button>
+        <button type="button" className={`settings-toggle${state.timelapse.next ? ' active' : ''}`}
+          aria-label="仅抓下一帧" aria-pressed={state.timelapse.next}
+          title="延时摄影 · 仅在下一次有效建模操作后抓帧" onClick={() => editor.toggleNextTimelapseFrame()}>
+          下一帧
+        </button>
         <button
           type="button"
           className="menu-button"

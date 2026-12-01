@@ -12,6 +12,7 @@ import { VoxelWorld } from '../core/voxelWorld';
 import { hexToLinear } from '../core/color';
 import type { MaterialSeed } from './presets';
 import type { VoxelBuilder } from './builder';
+import type { TimelapseFrame } from '../core/timelapse';
 
 /**
  * Workspace files, not just a scene dump.
@@ -41,11 +42,12 @@ export interface LoadedScene {
   hotbar: number[];
   hotbarActive: number;
   settings: ProjectSettings;
+  timelapse?: TimelapseFrame[];
 }
 
 export function readProject(input: unknown): LoadedScene {
-  const { world, name, materials, settings, hotbar } = parseProject(input);
-  const scene = { world, name, materialSeeds: materials, voxelSizeMm: settings.voxelSizeMm, settings, hotbar: hotbar.slots, hotbarActive: hotbar.active };
+  const { world, name, materials, settings, hotbar, timelapse } = parseProject(input);
+  const scene = { world, name, materialSeeds: materials, voxelSizeMm: settings.voxelSizeMm, settings, hotbar: hotbar.slots, hotbarActive: hotbar.active, timelapse };
   sourceProjects.set(world, { name, settings, hotbar });
   return scene;
 }

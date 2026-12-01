@@ -21,7 +21,7 @@ import type {
  * terrain state from the batch's own `landscape` result, so a batch reads like
  * a build script: ground first, then props that reference it.
  */
-export type Op =
+export type Op = { capture?: boolean; captureLabel?: string } & (
   | { op: 'box'; a: number[]; b: number[]; mat: string; hollow?: boolean; mode?: OpMode; protect?: boolean }
   | { op: 'wedge'; a: number[]; b: number[]; facing: '+x' | '-x' | '+z' | '-z'; mat: string; invert?: boolean; mode?: OpMode; protect?: boolean }
   | { op: 'ellipsoid'; center: number[]; radii: number[]; mat: string; noise?: number; noiseScale?: number; seed?: number; hollow?: boolean; mode?: OpMode; protect?: boolean }
@@ -45,7 +45,7 @@ export type Op =
   | { op: 'bush'; params: BushParams }
   | { op: 'flowers'; params: FlowerPatchParams }
   | { op: 'mushroom'; params: MushroomParams }
-  | { op: 'path'; params: PathParams };
+  | { op: 'path'; params: PathParams });
 
 export type OpMode = 'replace' | 'fill';
 
@@ -320,7 +320,7 @@ function runOp(builder: VoxelBuilder, op: Op, terrain: TerrainState | null, save
 export function executeBatch(
   builder: VoxelBuilder,
   ops: unknown,
-  options: { rollbackOnError?: boolean } = {},
+  options: { rollbackOnError?: boolean; afterOperation?: (op: Op, result: OpResult) => void } = {},
 ): { results: OpResult[]; ok: boolean; error?: string; errorIndex?: number; terrain: TerrainState | null; stats: RecipeResult } {
   const results: OpResult[] = [];
   const stats: RecipeResult = { placed: 0, removed: 0, box: null };
@@ -358,6 +358,7 @@ export function executeBatch(
       stats.placed += result.placed;
       stats.removed += result.removed;
       if (result.box) stats.box = unionBox(stats.box, result.box);
+      options.afterOperation?.(validated[index], result);
     }
     if (pendingSnapshot) builder.endSnapshot();
     return { results, stats, ok: true, terrain };

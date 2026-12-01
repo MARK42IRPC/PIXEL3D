@@ -15,6 +15,8 @@ import { AUTOSAVE_SLOTS, formatAutosaveTime } from '../core/autosave';
 import { bakeRaytracedSurface, type BakeOptions, type BakeProgress } from '../render/raytrace/bake';
 import { exportBakedGlbAsync, BakeExportError } from '../render/raytrace/bakeClient';
 import { useEditor } from './useEditor';
+import { exportTimelapseVideo } from '../core/export/timelapseVideo';
+import { frameFileName } from '../core/timelapse';
 
 type ExportKind = 'glb' | 'baked-glb' | 'stl' | 'project';
 
@@ -28,6 +30,9 @@ export function ExportDialog({ onClose }: { onClose(): void }) {
   const [splitIslands, setSplitIslands] = useState(false);
   const [splitProgress, setSplitProgress] = useState<{ index: number; total: number; tag: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [timelapseFps, setTimelapseFps] = useState(4);
+  const [selectedFrame, setSelectedFrame] = useState<number | null>(null);
+  const [videoBusy, setVideoBusy] = useState(false);
   const [bakeProgress, setBakeProgress] = useState<BakeProgress | null>(null);
   const [sampleLimit, setSampleLimit] = useState(16384);
   const [depthLimit, setDepthLimit] = useState(64);
@@ -35,6 +40,29 @@ export function ExportDialog({ onClose }: { onClose(): void }) {
   const abortRef = useRef<AbortController | null>(null);
   useEffect(() => () => abortRef.current?.abort(), []);
   const [report, setReport] = useState<string | null>(null);
+  const frames = editor.timelapseFrames;
+  const frameIndex = selectedFrame !== null && selectedFrame < frames.length ? selectedFrame : frames.length - 1;
+
+  const downloadTimelapse = async () => {
+    setBusy(true);
+    setVideoBusy(true);
+    const controller = new AbortController();
+    abortRef.current = controller;
+    try {
+      const sequence = frames.slice();
+      const video = await exportTimelapseVideo(sequence, timelapseFps,
+        (done) => setReport(`正在导出延时摄影 · ${done}/${sequence.length} 帧`), controller.signal);
+      const filename = `${state.projectName.replace(/[\\/:*?"<>|]+/g, '_')}-timelapse.webm`;
+      downloadBlob(video, filename);
+      setReport(`已导出 ${filename} · ${sequence.length} 帧 · ${timelapseFps} 帧/秒`);
+    } catch (error) {
+      setReport(controller.signal.aborted ? '已取消延时摄影导出' : `导出失败：${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      abortRef.current = null;
+      setBusy(false);
+      setVideoBusy(false);
+    }
+  };
   const [printReport, setPrintReport] = useState<PrintReport | null>(null);
   const snappedBevelPercent = snapBevelPercent(edgeBevelPercent, bakeResolution);
   const islandCount = useMemo(
@@ -298,6 +326,42 @@ export function ExportDialog({ onClose }: { onClose(): void }) {
           </div>
 
           <div className="export-options">
+            <section className="export-option-group timelapse-options">
+              <h3 className="section-title">延时摄影</h3>
+              <p className="section-note">当前工程有 {state.timelapse.count} 帧。用顶栏「录帧」持续抓帧，或用「下一帧」只拍下一次有效编辑。工程 JSON 包含已保存的帧。</p>
+              {frames.length > 0 && (
+                <>
+                  <label className="field inline">
+                    <span>轴测 PNG</span>
+                    <span className="inline-input">
+                      <select aria-label="选择延时摄影帧" value={frameIndex} disabled={busy}
+                        onChange={(event) => setSelectedFrame(Number(event.target.value))}>
+                        {frames.map(({ caption }, index) => <option value={index} key={index}>{index + 1} · {caption}</option>)}
+                      </select>
+                      <button type="button" className="small-button" disabled={busy} onClick={() => {
+                        void fetch(frames[frameIndex].png)
+                          .then((response) => response.blob())
+                          .then((png) => downloadBlob(png, frameFileName(frameIndex)))
+                          .catch(() => setReport('下载失败：当前 PNG 帧无法读取'));
+                      }}>下载 PNG</button>
+                    </span>
+                  </label>
+                  <label className="field inline">
+                    <span>视频速度</span>
+                    <span className="inline-input">
+                      <select aria-label="延时摄影帧率" value={timelapseFps} disabled={busy}
+                        onChange={(event) => setTimelapseFps(Number(event.target.value))}>
+                        {[1, 2, 4, 6, 8, 12, 24].map((fps) => <option key={fps} value={fps}>{fps} 帧/秒</option>)}
+                      </select>
+                      <button type="button" className="small-button" disabled={busy}
+                        onClick={() => void downloadTimelapse()}>导出 WebM</button>
+                      {videoBusy && <button type="button" className="small-button"
+                        onClick={() => abortRef.current?.abort()}>取消导出</button>}
+                    </span>
+                  </label>
+                </>
+              )}
+            </section>
             <section className="export-option-group">
               <h3 className="section-title">光追烘焙设置</h3>
               <p className="section-note">逐像素误差目标：2.576 × 标准误差 ≤ 0.002 + 3% × 线性光照。至少 256 样本；未达标会停止导出，可提高上限重试。</p>
@@ -413,6 +477,7 @@ export function ExportDialog({ onClose }: { onClose(): void }) {
               <p className="section-note">
                 只保留同一工程最新的 {AUTOSAVE_SLOTS} 份快照，存在浏览器本地；
                 换设备或清空浏览器数据会丢失。
+                延时摄影帧请使用工程 JSON 保存。
                 {state.autosave.lastSavedAt ? ` 最近一次：${formatAutosaveTime(state.autosave.lastSavedAt)}。` : ''}
                 {state.autosave.error ? ` ${state.autosave.error}` : ''}
               </p>
@@ -500,11 +565,11 @@ export function ExportDialog({ onClose }: { onClose(): void }) {
         </div>
 
         <footer className="panel-footer">
-          <span className="footer-note">工程文件可恢复场景、材质与快捷栏。</span>
-          <button type="button" className="small-button" onClick={() => editor.loadDemo()}>
+          <span className="footer-note">工程文件可恢复场景、材质、快捷栏与延时摄影。</span>
+          <button type="button" className="small-button" disabled={busy} onClick={() => editor.loadDemo()}>
             载入演示场景
           </button>
-          <button type="button" className="small-button" onClick={() => editor.newProject()}>
+          <button type="button" className="small-button" disabled={busy} onClick={() => editor.newProject()}>
             清空新建
           </button>
         </footer>

@@ -93,6 +93,19 @@ export async function renderPreview(options) {
   return { ...result, browserMessages: result.messages };
 }
 
+export async function renderTimelapse({ harness, snapshots, startIndex, focus, width, height }) {
+  const { frames } = await withPage({ harness, width, height }, undefined, 'studio', async (page) => {
+    const frames = [];
+    for (const { project, caption } of snapshots) {
+      const index = startIndex + frames.length;
+      frames.push(await page.evaluate(({ project, caption, index, focus }) =>
+        window.pixel3dAgent.captureTimelapse(project, caption, index, focus), { project, caption, index, focus }));
+    }
+    return { frames };
+  });
+  return frames;
+}
+
 export async function inspectGlb(options) {
   const { glbFile, outDir, views, width, height } = options;
   return withPage(options, glbFile, 'glb', async (page, url) => {
