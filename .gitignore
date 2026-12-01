@@ -1,0 +1,14 @@
+node_modules/
+dist/
+artifacts/
+.tmp*/
+*.log
+.env
+.env.*
+!.env.example
+Atokens.txt
+.oprate/
+*.local
+.DS_Store
+playwright-report/
+test-results/

@@ -1,0 +1,243 @@
+{
+  "ok": true,
+  "passed": true,
+  "revision": "b561d28c4593d5e69346c558da88a7e26e91fae973d27acd48953fd03c059eba",
+  "name": "池塘荷花大树",
+  "score": 100,
+  "grade": "A",
+  "checks": [],
+  "criteria": {
+    "footprint": [
+      128,
+      128
+    ],
+    "minScore": 90,
+    "maxDetached": 0
+  },
+  "stats": {
+    "voxels": 162611,
+    "chunks": 36,
+    "bounds": {
+      "min": [
+        0,
+        -13,
+        0
+      ],
+      "max": [
+        127,
+        42,
+        127
+      ]
+    },
+    "size": [
+      128,
+      56,
+      128
+    ],
+    "fillRatio": 0.177,
+    "materialCount": 38,
+    "waterVoxels": 15528,
+    "exposedFaces": 63664,
+    "footprintOccupancy": {
+      "occupied": 16384,
+      "total": 16384,
+      "ratio": 1
+    },
+    "components": 1,
+    "detachedVoxels": 0,
+    "detached": [],
+    "materialUsage": [
+      {
+        "id": 4,
+        "name": "dirt",
+        "count": 67344,
+        "share": 41.4
+      },
+      {
+        "id": 6,
+        "name": "stone",
+        "count": 45469,
+        "share": 28
+      },
+      {
+        "id": 10,
+        "name": "water_deep",
+        "count": 8078,
+        "share": 5
+      },
+      {
+        "id": 11,
+        "name": "water_shallow",
+        "count": 6803,
+        "share": 4.2
+      },
+      {
+        "id": 2,
+        "name": "grass_mid",
+        "count": 6446,
+        "share": 4
+      },
+      {
+        "id": 8,
+        "name": "sand",
+        "count": 4206,
+        "share": 2.6
+      },
+      {
+        "id": 9,
+        "name": "pebble",
+        "count": 3607,
+        "share": 2.2
+      },
+      {
+        "id": 1,
+        "name": "grass_light",
+        "count": 3520,
+        "share": 2.2
+      }
+    ]
+  },
+  "scene": {
+    "name": "池塘荷花大树",
+    "mode": "pbr",
+    "lighting": "studio",
+    "environment": "studio",
+    "exposure": 1.02,
+    "materials": 38,
+    "voxels": 162611,
+    "quads": 63664,
+    "triangles": 127328,
+    "bounds": {
+      "min": [
+        0,
+        -13,
+        0
+      ],
+      "max": [
+        127,
+        42,
+        127
+      ]
+    },
+    "size": [
+      128,
+      56,
+      128
+    ],
+    "surfaceMs": 357,
+    "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  "sheet": "artifacts/agent/pond-128/preview/contact-sheet.png",
+  "views": [
+    {
+      "view": "hero",
+      "coverage": 0.26159288194444447,
+      "bbox": [
+        0.09583333333333334,
+        0.22916666666666666,
+        0.8614583333333333,
+        0.9236111111111112
+      ],
+      "luminanceMean": 0.5204697969768748,
+      "luminanceStd": 0.17260126027457467,
+      "hueBuckets": 7,
+      "edgeDensity": 0.27182277497085117,
+      "clippedHigh": 0,
+      "clippedLow": 0,
+      "ms": 147,
+      "file": "artifacts/agent/pond-128/preview/hero.png"
+    },
+    {
+      "view": "front",
+      "coverage": 0.2599768518518519,
+      "bbox": [
+        0.03229166666666667,
+        0.2986111111111111,
+        0.9677083333333333,
+        0.8152777777777778
+      ],
+      "luminanceMean": 0.5589711467995165,
+      "luminanceStd": 0.14630437050642803,
+      "hueBuckets": 7,
+      "edgeDensity": 0.205451590070418,
+      "clippedHigh": 0,
+      "clippedLow": 0,
+      "ms": 20,
+      "file": "artifacts/agent/pond-128/preview/front.png"
+    },
+    {
+      "view": "side",
+      "coverage": 0.2572265625,
+      "bbox": [
+        0.03229166666666667,
+        0.29583333333333334,
+        0.9666666666666667,
+        0.8166666666666667
+      ],
+      "luminanceMean": 0.38695752209002204,
+      "luminanceStd": 0.1806884830159388,
+      "hueBuckets": 7,
+      "edgeDensity": 0.22685411653598522,
+      "clippedHigh": 0,
+      "clippedLow": 0,
+      "ms": 21,
+      "file": "artifacts/agent/pond-128/preview/side.png"
+    },
+    {
+      "view": "back",
+      "coverage": 0.28152633101851854,
+      "bbox": [
+        0.0375,
+        0.31666666666666665,
+        0.9625,
+        0.8402777777777778
+      ],
+      "luminanceMean": 0.4631618249720712,
+      "luminanceStd": 0.16445869604807742,
+      "hueBuckets": 6,
+      "edgeDensity": 0.20725459477456504,
+      "clippedHigh": 0,
+      "clippedLow": 0,
+      "ms": 21,
+      "file": "artifacts/agent/pond-128/preview/back.png"
+    },
+    {
+      "view": "top",
+      "coverage": 0.31708333333333333,
+      "bbox": [
+        0.165625,
+        0.1388888888888889,
+        0.8114583333333333,
+        0.9708333333333333
+      ],
+      "luminanceMean": 0.5229319830610419,
+      "luminanceStd": 0.1765542759156851,
+      "hueBuckets": 4,
+      "edgeDensity": 0.2611380305921218,
+      "clippedHigh": 0,
+      "clippedLow": 0,
+      "ms": 24,
+      "file": "artifacts/agent/pond-128/preview/top.png"
+    },
+    {
+      "view": "closeup",
+      "coverage": 0.46444878472222223,
+      "bbox": [
+        0,
+        0.2652777777777778,
+        1,
+        1
+      ],
+      "luminanceMean": 0.5220009244033506,
+      "luminanceStd": 0.17558961774740986,
+      "hueBuckets": 7,
+      "edgeDensity": 0.20724431884750752,
+      "clippedHigh": 0,
+      "clippedLow": 0,
+      "ms": 25,
+      "file": "artifacts/agent/pond-128/preview/closeup.png"
+    }
+  ],
+  "elapsedMs": 1967,
+  "browserMessages": []
+}

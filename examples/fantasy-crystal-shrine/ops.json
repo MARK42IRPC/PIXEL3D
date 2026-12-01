@@ -1,0 +1,105 @@
+{
+  "name": "魔导水晶圣坛",
+  "note": "奇幻风格 PBR 体素模型 v2：多簇棱角紫晶、单连通黄金双层星环、环坛魔力水渠与分层火焰火盆。",
+  "materials": [
+    { "name": "moss_stone", "baseColor": "#5f6963", "metallic": 0.0, "roughness": 0.92, "randomization": { "value": 0.09, "hue": 0.015 } },
+    { "name": "ancient_stone", "baseColor": "#82888e", "metallic": 0.0, "roughness": 0.86, "randomization": { "value": 0.08 } },
+    { "name": "dark_slate", "baseColor": "#3a404a", "metallic": 0.08, "roughness": 0.76, "randomization": { "value": 0.06 } },
+    { "name": "shrine_moss", "baseColor": "#4c7d38", "metallic": 0.0, "roughness": 0.94, "subsurface": 0.14, "randomization": { "value": 0.1, "hue": 0.02 } },
+    { "name": "vine_leaf", "baseColor": "#3c8e45", "metallic": 0.0, "roughness": 0.84, "subsurface": 0.22, "randomization": { "value": 0.1 } },
+    { "name": "water_arcane", "baseColor": "#168aad", "metallic": 0.08, "roughness": 0.12, "emissive": "#0a5a75", "emissiveIntensity": 0.45, "randomization": { "value": 0.05 } },
+    { "name": "arcane_gold", "baseColor": "#e5ba45", "metallic": 0.92, "roughness": 0.24, "randomization": { "value": 0.04 } },
+    { "name": "rune_glow", "baseColor": "#ffd147", "metallic": 0.25, "roughness": 0.2, "emissive": "#f59e0b", "emissiveIntensity": 1.35 },
+    { "name": "crystal_deep", "baseColor": "#6d28d9", "metallic": 0.18, "roughness": 0.14, "emissive": "#5b21b6", "emissiveIntensity": 0.85, "subsurface": 0.45, "randomization": { "value": 0.06 } },
+    { "name": "crystal_outer", "baseColor": "#a855f7", "metallic": 0.12, "roughness": 0.12, "emissive": "#9333ea", "emissiveIntensity": 1.25, "subsurface": 0.55, "randomization": { "value": 0.05 } },
+    { "name": "crystal_core", "baseColor": "#f0abfc", "metallic": 0.05, "roughness": 0.1, "emissive": "#d946ef", "emissiveIntensity": 1.85, "subsurface": 0.6 },
+    { "name": "crystal_cyan", "baseColor": "#22d3ee", "metallic": 0.1, "roughness": 0.14, "emissive": "#06b6d4", "emissiveIntensity": 1.4, "subsurface": 0.4 },
+    { "name": "fire_base", "baseColor": "#e63917", "metallic": 0.0, "roughness": 0.25, "emissive": "#d62800", "emissiveIntensity": 1.4 },
+    { "name": "fire_mid", "baseColor": "#ff881a", "metallic": 0.0, "roughness": 0.2, "emissive": "#ff6a00", "emissiveIntensity": 1.8 },
+    { "name": "fire_tip", "baseColor": "#ffe066", "metallic": 0.0, "roughness": 0.2, "emissive": "#ffbe24", "emissiveIntensity": 1.9 },
+    { "name": "obsidian", "baseColor": "#1c1826", "metallic": 0.35, "roughness": 0.28, "randomization": { "value": 0.04 } }
+  ],
+  "ops": [
+    { "op": "cylinder", "base": [0, 0, 0], "radius": 23, "height": 2, "mat": "moss_stone", "noise": 0.07, "seed": 11 },
+    { "op": "cylinder", "base": [0, 2, 0], "radius": 19, "height": 2, "mat": "ancient_stone" },
+    { "op": "disc", "center": [0, 3, 0], "radius": 17.5, "mat": "water_arcane" },
+    { "op": "cylinder", "base": [0, 2, 0], "radius": 14.5, "height": 4, "mat": "dark_slate" },
+    { "op": "box", "a": [-4, 1, 13], "b": [4, 2, 23], "mat": "ancient_stone" },
+    { "op": "box", "a": [-4, 3, 13], "b": [4, 4, 19], "mat": "ancient_stone" },
+    { "op": "box", "a": [-3, 5, 13], "b": [3, 5, 16], "mat": "dark_slate" },
+    { "op": "box", "a": [-4, 3, 18], "b": [-4, 5, 20], "mat": "ancient_stone" },
+    { "op": "box", "a": [4, 3, 18], "b": [4, 5, 20], "mat": "ancient_stone" },
+
+    { "op": "disc", "center": [0, 5, 0], "radius": 11.5, "mat": "arcane_gold" },
+    { "op": "disc", "center": [0, 5, 0], "radius": 10.2, "mat": "dark_slate" },
+    { "op": "disc", "center": [0, 5, 0], "radius": 7.6, "mat": "rune_glow" },
+    { "op": "disc", "center": [0, 5, 0], "radius": 6.4, "mat": "obsidian" },
+    { "op": "box", "a": [-11, 5, 0], "b": [11, 5, 0], "mat": "rune_glow" },
+    { "op": "box", "a": [0, 5, -11], "b": [0, 5, 11], "mat": "rune_glow" },
+
+    { "op": "cylinder", "base": [-12, 4, -12], "radius": 2.4, "height": 24, "mat": "ancient_stone", "noise": 0.05, "seed": 21 },
+    { "op": "box", "a": [-15, 4, -15], "b": [-9, 7, -9], "mat": "moss_stone" },
+    { "op": "box", "a": [-15, 26, -15], "b": [-9, 28, -9], "mat": "ancient_stone" },
+    { "op": "box", "a": [-14, 28, -14], "b": [-10, 29, -10], "mat": "arcane_gold" },
+    { "op": "box", "a": [-13, 30, -13], "b": [-11, 31, -11], "mat": "fire_base" },
+    { "op": "box", "a": [-13, 32, -12], "b": [-12, 33, -11], "mat": "fire_mid" },
+    { "op": "box", "a": [-12, 34, -12], "b": [-12, 35, -12], "mat": "fire_tip" },
+
+    { "op": "line", "from": [-12, 24, -12], "to": [0, 34, -12], "radius": 1.4, "mat": "ancient_stone" },
+    { "op": "line", "from": [-12, 24, -12], "to": [-12, 34, 0], "radius": 1.4, "mat": "ancient_stone" },
+
+    { "op": "mirror", "box": [-16, 4, -16, 16, 36, 16], "axis": "x" },
+    { "op": "mirror", "box": [-16, 4, -16, 16, 36, 16], "axis": "z" },
+
+    { "op": "box", "a": [-2, 33, -13], "b": [2, 36, -11], "mat": "arcane_gold" },
+    { "op": "box", "a": [-2, 33, 11], "b": [2, 36, 13], "mat": "arcane_gold" },
+    { "op": "box", "a": [-13, 33, -2], "b": [-11, 36, 2], "mat": "arcane_gold" },
+    { "op": "box", "a": [11, 33, -2], "b": [13, 36, 2], "mat": "arcane_gold" },
+
+    { "op": "cylinder", "base": [0, 6, 0], "radius": 5.5, "topRadius": 3.5, "height": 5, "mat": "obsidian" },
+    { "op": "cylinder", "base": [0, 10, 0], "radius": 4.0, "topRadius": 2.6, "height": 3, "mat": "arcane_gold" },
+    { "op": "line", "from": [-4, 10, 0], "to": [-6, 18, 0], "radius": 0.9, "mat": "arcane_gold" },
+    { "op": "line", "from": [-6, 18, 0], "to": [-4, 24, 0], "radius": 0.8, "mat": "arcane_gold" },
+    { "op": "line", "from": [0, 10, -4], "to": [0, 18, -6], "radius": 0.9, "mat": "arcane_gold" },
+    { "op": "line", "from": [0, 18, -6], "to": [0, 24, -4], "radius": 0.8, "mat": "arcane_gold" },
+    { "op": "mirror", "box": [-7, 10, -7, 7, 25, 7], "axis": "x" },
+    { "op": "mirror", "box": [-7, 10, -7, 7, 25, 7], "axis": "z" },
+
+    { "op": "box", "a": [-3, 12, -3], "b": [3, 38, 3], "mat": "crystal_deep" },
+    { "op": "box", "a": [-2, 16, -2], "b": [2, 43, 2], "mat": "crystal_outer" },
+    { "op": "box", "a": [-1, 20, -1], "b": [1, 47, 1], "mat": "crystal_core" },
+    { "op": "box", "a": [-2, 46, -2], "b": [2, 48, 2], "mat": "crystal_core" },
+    { "op": "box", "a": [-1, 49, -1], "b": [1, 50, 1], "mat": "rune_glow" },
+
+    { "op": "line", "from": [0, 14, 0], "to": [-7, 28, 6], "radius": 2.1, "mat": "crystal_deep" },
+    { "op": "line", "from": [-5, 24, 4], "to": [-9, 34, 8], "radius": 1.2, "mat": "crystal_outer" },
+    { "op": "line", "from": [-8, 32, 7], "to": [-10, 37, 9], "radius": 0.7, "mat": "crystal_core" },
+
+    { "op": "line", "from": [0, 14, 0], "to": [7, 26, -6], "radius": 2.0, "mat": "crystal_deep" },
+    { "op": "line", "from": [5, 22, -4], "to": [9, 32, -8], "radius": 1.1, "mat": "crystal_outer" },
+    { "op": "line", "from": [8, 30, -7], "to": [10, 35, -9], "radius": 0.7, "mat": "crystal_core" },
+
+    { "op": "line", "from": [0, 13, 0], "to": [6, 24, 6], "radius": 1.6, "mat": "crystal_cyan" },
+    { "op": "line", "from": [0, 13, 0], "to": [-6, 25, -6], "radius": 1.6, "mat": "crystal_cyan" },
+
+    { "op": "cylinder", "base": [0, 42, 0], "radius": 8.4, "height": 2, "mat": "arcane_gold" },
+    { "op": "cylinder", "base": [0, 42, 0], "radius": 6.4, "height": 2, "mat": "air" },
+    { "op": "box", "a": [-8, 42, -1], "b": [8, 43, 1], "mat": "arcane_gold" },
+    { "op": "box", "a": [-1, 42, -8], "b": [1, 43, 8], "mat": "arcane_gold" },
+    { "op": "box", "a": [-2, 41, -2], "b": [2, 45, 2], "mat": "crystal_core" },
+
+    { "op": "line", "from": [-14, 4, -11], "to": [-10, 18, -14], "radius": 0.8, "mat": "vine_leaf" },
+    { "op": "line", "from": [-10, 18, -14], "to": [-12, 26, -10], "radius": 0.7, "mat": "vine_leaf" },
+    { "op": "line", "from": [14, 4, 10], "to": [11, 17, 14], "radius": 0.8, "mat": "vine_leaf" },
+    { "op": "line", "from": [11, 17, 14], "to": [13, 25, 11], "radius": 0.7, "mat": "vine_leaf" },
+
+    { "op": "ellipsoid", "center": [-18, 3, 8], "radii": [3.5, 2.2, 3.0], "mat": "moss_stone", "noise": 0.25, "seed": 31 },
+    { "op": "ellipsoid", "center": [-18, 5, 8], "radii": [2.4, 1.0, 2.0], "mat": "shrine_moss", "noise": 0.2, "seed": 32 },
+    { "op": "ellipsoid", "center": [18, 3, -9], "radii": [3.8, 2.5, 3.2], "mat": "moss_stone", "noise": 0.25, "seed": 33 },
+    { "op": "ellipsoid", "center": [18, 5, -9], "radii": [2.5, 1.1, 2.2], "mat": "shrine_moss", "noise": 0.2, "seed": 34 },
+
+    { "op": "line", "from": [-17, 2, 11], "to": [-18, 9, 12], "radius": 1.0, "mat": "crystal_cyan" },
+    { "op": "line", "from": [16, 2, 11], "to": [18, 10, 12], "radius": 1.1, "mat": "crystal_outer" },
+    { "op": "line", "from": [16, 2, -12], "to": [18, 9, -14], "radius": 1.0, "mat": "crystal_cyan" }
+  ]
+}

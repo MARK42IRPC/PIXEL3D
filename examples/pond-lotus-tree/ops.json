@@ -1,0 +1,646 @@
+{
+  "name": "池塘荷花大树",
+  "note": "128×128 风景块：湖畔大树、荷塘与荷花、木栈桥、野花与小径。修改参数后 apply --fresh 即可整体重建。",
+  "materials": [
+    {
+      "name": "dock_wood",
+      "baseColor": "#8a6a45",
+      "roughness": 0.82,
+      "subsurface": 0.06,
+      "randomization": {
+        "hue": 0.01,
+        "value": 0.1
+      }
+    },
+    {
+      "name": "dock_wood_dark",
+      "baseColor": "#6a5136",
+      "roughness": 0.86,
+      "randomization": {
+        "value": 0.08
+      }
+    }
+  ],
+  "ops": [
+    {
+      "op": "landscape",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "params": {
+        "size": [
+          128,
+          128
+        ],
+        "base": 0,
+        "seed": "pond-lotus-2026",
+        "amplitude": 2.6,
+        "pond": {
+          "cx": 72,
+          "cz": 74,
+          "radius": 34,
+          "stretch": 1.2,
+          "wiggle": 0.18,
+          "depth": 6
+        },
+        "mesas": [
+          {
+            "x": 34,
+            "z": 42,
+            "radius": 16,
+            "height": 3
+          },
+          {
+            "x": 108,
+            "z": 26,
+            "radius": 10,
+            "height": 2
+          }
+        ],
+        "paths": [
+          {
+            "from": [
+              34,
+              126
+            ],
+            "to": [
+              64,
+              118
+            ],
+            "width": 3,
+            "bend": 8,
+            "mat": "path_stone"
+          },
+          {
+            "from": [
+              64,
+              118
+            ],
+            "to": [
+              68,
+              112
+            ],
+            "width": 3,
+            "bend": 1,
+            "mat": "path_dirt"
+          }
+        ]
+      }
+    },
+    {
+      "op": "tree",
+      "params": {
+        "x": 34,
+        "z": 42,
+        "height": 35,
+        "trunkRadius": 3,
+        "crown": 13,
+        "primaries": 6,
+        "airiness": 0.55,
+        "lean": 0.06,
+        "splitAt": 20,
+        "seed": "hero-oak"
+      }
+    },
+    {
+      "op": "tree",
+      "params": {
+        "x": 108,
+        "z": 26,
+        "height": 16,
+        "trunkRadius": 1.7,
+        "crown": 8.5,
+        "primaries": 4,
+        "airiness": 0.55,
+        "seed": "small-maple"
+      }
+    },
+    {
+      "op": "box",
+      "a": [
+        67,
+        1,
+        112
+      ],
+      "b": [
+        69,
+        1,
+        100
+      ],
+      "mat": "dock_wood"
+    },
+    {
+      "op": "box",
+      "a": [
+        67,
+        1,
+        108
+      ],
+      "b": [
+        69,
+        1,
+        108
+      ],
+      "mat": "dock_wood_dark"
+    },
+    {
+      "op": "box",
+      "a": [
+        67,
+        1,
+        104
+      ],
+      "b": [
+        69,
+        1,
+        104
+      ],
+      "mat": "dock_wood_dark"
+    },
+    {
+      "op": "box",
+      "a": [
+        67,
+        0,
+        111
+      ],
+      "b": [
+        67,
+        0,
+        111
+      ],
+      "mat": "dock_wood_dark"
+    },
+    {
+      "op": "box",
+      "a": [
+        69,
+        0,
+        111
+      ],
+      "b": [
+        69,
+        0,
+        111
+      ],
+      "mat": "dock_wood_dark"
+    },
+    {
+      "op": "box",
+      "a": [
+        67,
+        0,
+        101
+      ],
+      "b": [
+        67,
+        0,
+        101
+      ],
+      "mat": "dock_wood_dark"
+    },
+    {
+      "op": "box",
+      "a": [
+        69,
+        0,
+        101
+      ],
+      "b": [
+        69,
+        0,
+        101
+      ],
+      "mat": "dock_wood_dark"
+    },
+    {
+      "op": "box",
+      "a": [
+        67,
+        0,
+        101
+      ],
+      "b": [
+        67,
+        -1,
+        101
+      ],
+      "mat": "dock_wood_dark"
+    },
+    {
+      "op": "box",
+      "a": [
+        69,
+        0,
+        101
+      ],
+      "b": [
+        69,
+        -1,
+        101
+      ],
+      "mat": "dock_wood_dark"
+    },
+    {
+      "op": "bush",
+      "params": {
+        "x": 22,
+        "z": 56,
+        "radius": 4.2,
+        "berries": 3,
+        "seed": "bush-a"
+      }
+    },
+    {
+      "op": "bush",
+      "params": {
+        "x": 46,
+        "z": 20,
+        "radius": 3.4,
+        "berries": 2,
+        "seed": "bush-b"
+      }
+    },
+    {
+      "op": "bush",
+      "params": {
+        "x": 112,
+        "z": 100,
+        "radius": 4,
+        "berries": 2,
+        "seed": "bush-c"
+      }
+    },
+    {
+      "op": "bush",
+      "params": {
+        "x": 20,
+        "z": 100,
+        "radius": 3.6,
+        "berries": 1,
+        "seed": "bush-d"
+      }
+    },
+    {
+      "op": "bush",
+      "params": {
+        "x": 104,
+        "z": 44,
+        "radius": 3,
+        "berries": 2,
+        "seed": "bush-e"
+      }
+    },
+    {
+      "op": "rock",
+      "params": {
+        "x": 44,
+        "z": 110,
+        "radius": 4.8,
+        "height": 3.6,
+        "moss": 0.5,
+        "seed": "rock-a"
+      }
+    },
+    {
+      "op": "rock",
+      "params": {
+        "x": 104,
+        "z": 60,
+        "radius": 5.2,
+        "height": 4,
+        "moss": 0.4,
+        "seed": "rock-b"
+      }
+    },
+    {
+      "op": "rock",
+      "params": {
+        "x": 112,
+        "z": 92,
+        "radius": 3.4,
+        "height": 2.6,
+        "moss": 0.45,
+        "seed": "rock-c"
+      }
+    },
+    {
+      "op": "rock",
+      "params": {
+        "x": 92,
+        "z": 114,
+        "radius": 3,
+        "height": 2.2,
+        "moss": 0.35,
+        "seed": "rock-d"
+      }
+    },
+    {
+      "op": "rock",
+      "params": {
+        "x": 48,
+        "z": 76,
+        "radius": 2.6,
+        "height": 2,
+        "moss": 0.55,
+        "seed": "rock-e"
+      }
+    },
+    {
+      "op": "lilyCluster",
+      "params": {
+        "x": 80,
+        "z": 80,
+        "spread": 13,
+        "count": 9,
+        "minRadius": 3.2,
+        "maxRadius": 5.8,
+        "seed": "lily-a"
+      }
+    },
+    {
+      "op": "lilyCluster",
+      "params": {
+        "x": 60,
+        "z": 62,
+        "spread": 10,
+        "count": 6,
+        "minRadius": 3,
+        "maxRadius": 5.2,
+        "seed": "lily-b"
+      }
+    },
+    {
+      "op": "lilyCluster",
+      "params": {
+        "x": 96,
+        "z": 68,
+        "spread": 9,
+        "count": 6,
+        "minRadius": 2.8,
+        "maxRadius": 4.8,
+        "seed": "lily-c"
+      }
+    },
+    {
+      "op": "lilyCluster",
+      "params": {
+        "x": 88,
+        "z": 96,
+        "spread": 8,
+        "count": 4,
+        "minRadius": 2.8,
+        "maxRadius": 4.4,
+        "seed": "lily-d"
+      }
+    },
+    {
+      "op": "pad",
+      "params": {
+        "x": 66,
+        "z": 88,
+        "radius": 5.4,
+        "seed": "bloom-a-pad",
+        "notchAngle": 1.1
+      }
+    },
+    {
+      "op": "bloom",
+      "params": {
+        "x": 66,
+        "z": 88,
+        "stem": 5,
+        "radius": 4.199999999999999,
+        "layers": 2,
+        "seed": "bloom-a"
+      }
+    },
+    {
+      "op": "pad",
+      "params": {
+        "x": 86,
+        "z": 58,
+        "radius": 5,
+        "seed": "bloom-b-pad",
+        "notchAngle": 1.1
+      }
+    },
+    {
+      "op": "bloom",
+      "params": {
+        "x": 86,
+        "z": 58,
+        "stem": 4,
+        "radius": 3.8000000000000003,
+        "layers": 2,
+        "seed": "bloom-b"
+      }
+    },
+    {
+      "op": "pad",
+      "params": {
+        "x": 98,
+        "z": 88,
+        "radius": 5.2,
+        "seed": "bloom-c-pad",
+        "notchAngle": 1.1
+      }
+    },
+    {
+      "op": "bloom",
+      "params": {
+        "x": 98,
+        "z": 88,
+        "stem": 6,
+        "radius": 4,
+        "layers": 2,
+        "seed": "bloom-c"
+      }
+    },
+    {
+      "op": "pad",
+      "params": {
+        "x": 56,
+        "z": 74,
+        "radius": 4.4,
+        "seed": "bloom-d-pad",
+        "notchAngle": 1.1
+      }
+    },
+    {
+      "op": "bloom",
+      "params": {
+        "x": 56,
+        "z": 74,
+        "stem": 4,
+        "radius": 3.4,
+        "layers": 1,
+        "seed": "bloom-d"
+      }
+    },
+    {
+      "op": "pad",
+      "params": {
+        "x": 74,
+        "z": 64,
+        "radius": 4.8,
+        "seed": "bloom-e-pad",
+        "notchAngle": 1.1
+      }
+    },
+    {
+      "op": "bloom",
+      "params": {
+        "x": 74,
+        "z": 64,
+        "stem": 5,
+        "radius": 3.6,
+        "layers": 2,
+        "seed": "bloom-e"
+      }
+    },
+    {
+      "op": "pad",
+      "params": {
+        "x": 88,
+        "z": 96,
+        "radius": 4.4,
+        "seed": "bloom-f-pad",
+        "notchAngle": 1.1
+      }
+    },
+    {
+      "op": "bloom",
+      "params": {
+        "x": 88,
+        "z": 96,
+        "stem": 4,
+        "radius": 3.2,
+        "layers": 1,
+        "seed": "bloom-f"
+      }
+    },
+    {
+      "op": "reeds",
+      "params": {
+        "x": 44,
+        "z": 106,
+        "radius": 5,
+        "count": 12,
+        "minHeight": 4,
+        "maxHeight": 9,
+        "seed": "reeds-a"
+      }
+    },
+    {
+      "op": "reeds",
+      "params": {
+        "x": 104,
+        "z": 100,
+        "radius": 5,
+        "count": 10,
+        "minHeight": 4,
+        "maxHeight": 8,
+        "seed": "reeds-b"
+      }
+    },
+    {
+      "op": "reeds",
+      "params": {
+        "x": 88,
+        "z": 112,
+        "radius": 4,
+        "count": 8,
+        "minHeight": 3,
+        "maxHeight": 7,
+        "seed": "reeds-c"
+      }
+    },
+    {
+      "op": "flowers",
+      "params": {
+        "box": [
+          6,
+          0,
+          6,
+          58,
+          0,
+          62
+        ],
+        "count": 45,
+        "height": [
+          1,
+          3
+        ],
+        "seed": "flowers-meadow"
+      }
+    },
+    {
+      "op": "flowers",
+      "params": {
+        "box": [
+          38,
+          0,
+          94,
+          108,
+          0,
+          124
+        ],
+        "count": 38,
+        "height": [
+          1,
+          3
+        ],
+        "seed": "flowers-shore"
+      }
+    },
+    {
+      "op": "flowers",
+      "params": {
+        "box": [
+          78,
+          0,
+          8,
+          122,
+          0,
+          48
+        ],
+        "count": 30,
+        "height": [
+          1,
+          2
+        ],
+        "seed": "flowers-east"
+      }
+    },
+    {
+      "op": "mushroom",
+      "params": {
+        "x": 26,
+        "z": 46,
+        "capRadius": 2.2,
+        "seed": "mush-a"
+      }
+    },
+    {
+      "op": "mushroom",
+      "params": {
+        "x": 40,
+        "z": 34,
+        "capRadius": 1.6,
+        "seed": "mush-b"
+      }
+    },
+    {
+      "op": "mushroom",
+      "params": {
+        "x": 30,
+        "z": 54,
+        "capRadius": 1.8,
+        "seed": "mush-c"
+      }
+    }
+  ]
+}

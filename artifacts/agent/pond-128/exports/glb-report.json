@@ -1,0 +1,105 @@
+{
+  "ok": true,
+  "file": "artifacts/agent/pond-128/exports/pond-lotus-tree.glb",
+  "sha256": "12a4240c8f8f14189d9a213932e5d0a619d0fddb25ec6c0d1fec5775e918e51c",
+  "validation": {
+    "errors": 0,
+    "warnings": 0,
+    "infos": 5,
+    "messages": [
+      {
+        "code": "UNSUPPORTED_EXTENSION",
+        "message": "Cannot validate an extension as it is not supported by the validator: 'KHR_materials_diffuse_transmission'.",
+        "severity": 2,
+        "pointer": "/extensionsUsed/0"
+      },
+      {
+        "code": "IMAGE_NPOT_DIMENSIONS",
+        "message": "Image has non-power-of-two dimensions: 2128x2108.",
+        "severity": 2,
+        "pointer": "/images/0"
+      },
+      {
+        "code": "IMAGE_NPOT_DIMENSIONS",
+        "message": "Image has non-power-of-two dimensions: 2128x2108.",
+        "severity": 2,
+        "pointer": "/images/1"
+      },
+      {
+        "code": "IMAGE_NPOT_DIMENSIONS",
+        "message": "Image has non-power-of-two dimensions: 2128x2108.",
+        "severity": 2,
+        "pointer": "/images/2"
+      },
+      {
+        "code": "IMAGE_NPOT_DIMENSIONS",
+        "message": "Image has non-power-of-two dimensions: 2128x2108.",
+        "severity": 2,
+        "pointer": "/images/3"
+      }
+    ]
+  },
+  "meshes": 36,
+  "triangles": 127328,
+  "vertices": 254656,
+  "size": [
+    128,
+    56,
+    128
+  ],
+  "materials": [
+    {
+      "name": "池塘荷花大树_Baked",
+      "type": "MeshStandardMaterial",
+      "baseColor": true,
+      "emissive": true,
+      "normal": true,
+      "metallicRoughness": true,
+      "tangents": true,
+      "uvs": true,
+      "opaque": true,
+      "diffuseTransmissionData": true
+    }
+  ],
+  "images": 4,
+  "extensions": [
+    "KHR_materials_diffuse_transmission"
+  ],
+  "glError": 0,
+  "views": [
+    {
+      "view": "hero",
+      "pixels": 691200,
+      "colored": 173266,
+      "coverage": 0.26159288194444447,
+      "glError": 0,
+      "file": "artifacts/agent/pond-128/exports/glb-hero.png"
+    },
+    {
+      "view": "back",
+      "pixels": 691200,
+      "colored": 190552,
+      "coverage": 0.28152633101851854,
+      "glError": 0,
+      "file": "artifacts/agent/pond-128/exports/glb-back.png"
+    },
+    {
+      "view": "top",
+      "pixels": 691200,
+      "colored": 217103,
+      "coverage": 0.31708333333333333,
+      "glError": 0,
+      "file": "artifacts/agent/pond-128/exports/glb-top.png"
+    },
+    {
+      "view": "closeup",
+      "pixels": 691200,
+      "colored": 309698,
+      "coverage": 0.46444878472222223,
+      "glError": 0,
+      "file": "artifacts/agent/pond-128/exports/glb-closeup.png"
+    }
+  ],
+  "browserMessages": [],
+  "elapsedMs": 1488
+}

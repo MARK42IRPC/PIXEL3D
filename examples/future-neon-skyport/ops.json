@@ -1,0 +1,102 @@
+{
+  "name": "太阳朋克全息空港与穿梭艇",
+  "note": "未来风格 PBR 体素模型 v2：洁白流线退台双塔、明蓝镜面幕墙、空中悬挑连桥、环状跃迁门、流线穿梭艇与生态静水池。",
+  "materials": [
+    { "name": "carbon_base", "baseColor": "#272e3a", "metallic": 0.4, "roughness": 0.5, "randomization": { "value": 0.04 } },
+    { "name": "pearl_white", "baseColor": "#f0f4f8", "metallic": 0.14, "roughness": 0.24, "randomization": { "value": 0.02 } },
+    { "name": "ceramic_gray", "baseColor": "#cfd8e3", "metallic": 0.22, "roughness": 0.34, "randomization": { "value": 0.02 } },
+    { "name": "silver_alloy", "baseColor": "#b8c8d8", "metallic": 0.88, "roughness": 0.22 },
+    { "name": "mirror_glass", "baseColor": "#2a6f97", "metallic": 0.65, "roughness": 0.1, "randomization": { "value": 0.03 } },
+    { "name": "water_pool", "baseColor": "#21a6c9", "metallic": 0.05, "roughness": 0.1, "randomization": { "value": 0.04 } },
+    { "name": "neon_cyan", "baseColor": "#00e1ff", "metallic": 0.0, "roughness": 0.15, "emissive": "#00c8eb", "emissiveIntensity": 1.45 },
+    { "name": "neon_magenta", "baseColor": "#ff47c2", "metallic": 0.0, "roughness": 0.15, "emissive": "#e619a8", "emissiveIntensity": 1.4 },
+    { "name": "neon_amber", "baseColor": "#ffb703", "metallic": 0.0, "roughness": 0.2, "emissive": "#f59e0b", "emissiveIntensity": 1.45 },
+    { "name": "bio_leaf", "baseColor": "#2ec98a", "metallic": 0.0, "roughness": 0.58, "subsurface": 0.3, "randomization": { "value": 0.08, "hue": 0.015 } },
+    { "name": "bio_trunk", "baseColor": "#dde4ec", "metallic": 0.25, "roughness": 0.42 }
+  ],
+  "ops": [
+    { "op": "cylinder", "base": [0, 0, 2], "radius": 24, "height": 2, "mat": "carbon_base" },
+    { "op": "cylinder", "base": [0, 2, 2], "radius": 22, "height": 1, "mat": "pearl_white" },
+    { "op": "disc", "center": [0, 3, 2], "radius": 20.5, "mat": "ceramic_gray" },
+    { "op": "disc", "center": [0, 3, 2], "radius": 18.8, "mat": "water_pool" },
+    { "op": "disc", "center": [0, 3, 2], "radius": 15.6, "mat": "pearl_white" },
+    { "op": "disc", "center": [0, 3, 2], "radius": 14.5, "mat": "carbon_base" },
+    { "op": "disc", "center": [0, 3, 2], "radius": 13.5, "mat": "neon_cyan" },
+    { "op": "disc", "center": [0, 3, 2], "radius": 12.6, "mat": "carbon_base" },
+    { "op": "disc", "center": [0, 3, 2], "radius": 6.5, "mat": "ceramic_gray" },
+    { "op": "disc", "center": [0, 3, 2], "radius": 5.5, "mat": "carbon_base" },
+
+    { "op": "box", "a": [-5, 2, 16], "b": [5, 3, 26], "mat": "pearl_white" },
+    { "op": "box", "a": [-4, 3, 17], "b": [4, 3, 26], "mat": "carbon_base" },
+    { "op": "box", "a": [-4, 3, 25], "b": [4, 3, 25], "mat": "neon_cyan" },
+
+    { "op": "box", "a": [-18, 3, -19], "b": [18, 6, -9], "mat": "pearl_white" },
+    { "op": "box", "a": [-15, 6, -18], "b": [-2, 46, -11], "mat": "mirror_glass" },
+    { "op": "box", "a": [-16, 6, -19], "b": [-14, 48, -10], "mat": "pearl_white" },
+    { "op": "box", "a": [-3, 6, -19], "b": [-1, 48, -10], "mat": "pearl_white" },
+    { "op": "box", "a": [-16, 46, -19], "b": [-1, 49, -9], "mat": "pearl_white" },
+    { "op": "box", "a": [-14, 15, -10], "b": [-3, 16, -9], "mat": "pearl_white" },
+    { "op": "box", "a": [-14, 27, -10], "b": [-3, 28, -9], "mat": "pearl_white" },
+    { "op": "box", "a": [-14, 39, -10], "b": [-3, 40, -9], "mat": "pearl_white" },
+    { "op": "box", "a": [-14, 16, -9], "b": [-3, 16, -9], "mat": "neon_cyan" },
+    { "op": "box", "a": [-14, 28, -9], "b": [-3, 28, -9], "mat": "neon_magenta" },
+    { "op": "box", "a": [-14, 40, -9], "b": [-3, 40, -9], "mat": "neon_cyan" },
+
+    { "op": "box", "a": [4, 6, -17], "b": [15, 34, -10], "mat": "mirror_glass" },
+    { "op": "box", "a": [3, 6, -18], "b": [5, 36, -9], "mat": "pearl_white" },
+    { "op": "box", "a": [14, 6, -18], "b": [16, 36, -9], "mat": "pearl_white" },
+    { "op": "box", "a": [3, 34, -18], "b": [16, 37, -8], "mat": "pearl_white" },
+    { "op": "box", "a": [5, 22, -9], "b": [14, 23, -8], "mat": "neon_cyan" },
+    { "op": "box", "a": [5, 35, -8], "b": [14, 35, -8], "mat": "neon_amber" },
+
+    { "op": "box", "a": [-2, 23, -15], "b": [4, 27, -11], "mat": "mirror_glass" },
+    { "op": "box", "a": [-2, 22, -16], "b": [4, 23, -10], "mat": "pearl_white" },
+    { "op": "box", "a": [-2, 27, -16], "b": [4, 28, -10], "mat": "pearl_white" },
+    { "op": "box", "a": [-1, 22, -10], "b": [3, 22, -10], "mat": "neon_magenta" },
+
+    { "op": "line", "from": [-19, 4, -11], "to": [-15, 48, -14], "radius": 1.6, "mat": "pearl_white" },
+    { "op": "line", "from": [19, 4, -11], "to": [15, 36, -13], "radius": 1.5, "mat": "pearl_white" },
+
+    { "op": "box", "a": [-10, 49, -16], "b": [-7, 51, -12], "mat": "silver_alloy" },
+    { "op": "cylinder", "base": [-8, 51, -14], "radius": 1.4, "height": 6, "mat": "pearl_white" },
+    { "op": "cylinder", "base": [-8, 52, -14], "radius": 6.5, "height": 2, "mat": "neon_magenta" },
+    { "op": "cylinder", "base": [-8, 52, -14], "radius": 4.9, "height": 2, "mat": "air" },
+    { "op": "box", "a": [-14, 52, -14], "b": [-2, 53, -14], "mat": "silver_alloy" },
+    { "op": "box", "a": [-10, 56, -16], "b": [-6, 57, -12], "mat": "neon_cyan" },
+
+    { "op": "box", "a": [-5, 4, 2], "b": [-4, 7, 3], "mat": "silver_alloy" },
+    { "op": "box", "a": [4, 4, 2], "b": [5, 7, 3], "mat": "silver_alloy" },
+    { "op": "box", "a": [-1, 4, 11], "b": [1, 7, 12], "mat": "silver_alloy" },
+
+    { "op": "ellipsoid", "center": [0, 9, 5], "radii": [5.4, 3.0, 11.0], "mat": "pearl_white" },
+    { "op": "clear", "box": [-6, 5, -6, 6, 6, 16] },
+    { "op": "box", "a": [-5, 4, 2], "b": [-4, 7, 3], "mat": "silver_alloy" },
+    { "op": "box", "a": [4, 4, 2], "b": [5, 7, 3], "mat": "silver_alloy" },
+    { "op": "box", "a": [-1, 4, 11], "b": [1, 7, 12], "mat": "silver_alloy" },
+    { "op": "ellipsoid", "center": [0, 10, 7], "radii": [3.6, 2.4, 5.8], "mat": "mirror_glass" },
+    { "op": "box", "a": [-2, 10, 13], "b": [2, 10, 14], "mat": "neon_cyan" },
+
+    { "op": "line", "from": [-4, 8, 2], "to": [-14, 8, 8], "radius": 1.3, "mat": "pearl_white" },
+    { "op": "line", "from": [-4, 8, -1], "to": [-14, 8, 5], "radius": 1.3, "mat": "pearl_white" },
+    { "op": "box", "a": [-15, 8, 5], "b": [-14, 9, 9], "mat": "silver_alloy" },
+    { "op": "box", "a": [-15, 9, 9], "b": [-15, 9, 9], "mat": "neon_cyan" },
+    { "op": "mirror", "box": [-16, 7, -2, 16, 10, 10], "axis": "x" },
+
+    { "op": "cylinder", "base": [-3, 8, -5], "radius": 1.6, "height": 3, "axis": 2, "mat": "silver_alloy" },
+    { "op": "cylinder", "base": [3, 8, -5], "radius": 1.6, "height": 3, "axis": 2, "mat": "silver_alloy" },
+    { "op": "disc", "center": [-3, 8, -6], "radius": 1.2, "axis": 2, "mat": "neon_magenta" },
+    { "op": "disc", "center": [3, 8, -6], "radius": 1.2, "axis": 2, "mat": "neon_magenta" },
+    { "op": "line", "from": [0, 11, -3], "to": [0, 16, -6], "radius": 0.9, "mat": "pearl_white" },
+    { "op": "box", "a": [0, 16, -6], "b": [0, 16, -5], "mat": "neon_amber" },
+
+    { "op": "cylinder", "base": [15, 4, 12], "radius": 3.2, "topRadius": 3.8, "height": 3, "mat": "pearl_white" },
+    { "op": "disc", "center": [15, 7, 12], "radius": 3.2, "mat": "neon_cyan" },
+    { "op": "line", "from": [15, 7, 12], "to": [15, 14, 12], "radius": 0.9, "mat": "bio_trunk" },
+    { "op": "ellipsoid", "center": [15, 16, 12], "radii": [4.4, 3.0, 4.4], "mat": "bio_leaf", "noise": 0.22, "seed": 41 },
+
+    { "op": "cylinder", "base": [-16, 4, 11], "radius": 2.8, "topRadius": 3.3, "height": 3, "mat": "pearl_white" },
+    { "op": "disc", "center": [-16, 7, 11], "radius": 2.6, "mat": "neon_magenta" },
+    { "op": "line", "from": [-16, 7, 11], "to": [-16, 13, 11], "radius": 0.8, "mat": "bio_trunk" },
+    { "op": "ellipsoid", "center": [-16, 15, 11], "radii": [3.6, 2.5, 3.6], "mat": "bio_leaf", "noise": 0.22, "seed": 42 }
+  ]
+}

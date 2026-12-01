@@ -1,0 +1,3478 @@
+{
+  "name": "科幻前掠翼空天飞行器",
+  "note": "灰白主色的前掠翼空天飞行器：八边形渐缩机身、4-3-2 变厚度前掠主翼（倒角前缘 + 分段襟翼 + 边条）、鸭翼、外倾双垂尾、直立倾转翼尖小翼、双发短舱收敛喷口、斜坡风挡，单一连通机体。",
+  "materials": [
+    {
+      "name": "airframe_white",
+      "baseColor": "#eef2f6",
+      "metallic": 0.22,
+      "roughness": 0.3,
+      "randomization": {
+        "value": 0.022
+      }
+    },
+    {
+      "name": "airframe_gray",
+      "baseColor": "#c6cfd9",
+      "metallic": 0.28,
+      "roughness": 0.36,
+      "randomization": {
+        "value": 0.028
+      }
+    },
+    {
+      "name": "airframe_dark",
+      "baseColor": "#8b95a2",
+      "metallic": 0.34,
+      "roughness": 0.42,
+      "randomization": {
+        "value": 0.03
+      }
+    },
+    {
+      "name": "panel_line",
+      "baseColor": "#58626e",
+      "metallic": 0.4,
+      "roughness": 0.5
+    },
+    {
+      "name": "seam_dark",
+      "baseColor": "#333b45",
+      "metallic": 0.36,
+      "roughness": 0.55
+    },
+    {
+      "name": "metal_steel",
+      "baseColor": "#9ca8b7",
+      "metallic": 0.78,
+      "roughness": 0.29,
+      "randomization": {
+        "value": 0.03
+      }
+    },
+    {
+      "name": "metal_chrome",
+      "baseColor": "#dce5ee",
+      "metallic": 0.9,
+      "roughness": 0.16
+    },
+    {
+      "name": "canopy_glass",
+      "baseColor": "#14303d",
+      "metallic": 0.45,
+      "roughness": 0.12
+    },
+    {
+      "name": "canopy_sheen",
+      "baseColor": "#2f6376",
+      "metallic": 0.5,
+      "roughness": 0.1
+    },
+    {
+      "name": "vent_black",
+      "baseColor": "#10141a",
+      "metallic": 0.3,
+      "roughness": 0.62
+    },
+    {
+      "name": "nozzle_dark",
+      "baseColor": "#2b323b",
+      "metallic": 0.55,
+      "roughness": 0.44
+    },
+    {
+      "name": "engine_glow",
+      "baseColor": "#5fe4ff",
+      "metallic": 0.1,
+      "roughness": 0.4,
+      "emissive": "#4fdcff",
+      "emissiveIntensity": 1.55
+    },
+    {
+      "name": "glow_cyan",
+      "baseColor": "#35e9ff",
+      "metallic": 0.1,
+      "roughness": 0.4,
+      "emissive": "#35e9ff",
+      "emissiveIntensity": 1.45
+    },
+    {
+      "name": "nav_red",
+      "baseColor": "#ff445c",
+      "metallic": 0.1,
+      "roughness": 0.45,
+      "emissive": "#ff334f",
+      "emissiveIntensity": 1.4
+    },
+    {
+      "name": "nav_green",
+      "baseColor": "#3dffa8",
+      "metallic": 0.1,
+      "roughness": 0.45,
+      "emissive": "#2bff9e",
+      "emissiveIntensity": 1.4
+    }
+  ],
+  "ops": [
+    {
+      "op": "box",
+      "a": [
+        -2,
+        13,
+        -40
+      ],
+      "b": [
+        2,
+        13,
+        -40
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -1,
+        12,
+        -40
+      ],
+      "b": [
+        1,
+        14,
+        -40
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -2,
+        12,
+        -39
+      ],
+      "b": [
+        2,
+        13,
+        -39
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -1,
+        11,
+        -39
+      ],
+      "b": [
+        1,
+        14,
+        -39
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -2,
+        12,
+        -38
+      ],
+      "b": [
+        2,
+        13,
+        -38
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -1,
+        11,
+        -38
+      ],
+      "b": [
+        1,
+        14,
+        -38
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -3,
+        12,
+        -37
+      ],
+      "b": [
+        3,
+        14,
+        -37
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -2,
+        11,
+        -37
+      ],
+      "b": [
+        2,
+        15,
+        -37
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -1,
+        15,
+        -37
+      ],
+      "b": [
+        1,
+        15,
+        -37
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -1,
+        11,
+        -37
+      ],
+      "b": [
+        1,
+        11,
+        -37
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -3,
+        12,
+        -36
+      ],
+      "b": [
+        3,
+        14,
+        -36
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -2,
+        11,
+        -36
+      ],
+      "b": [
+        2,
+        15,
+        -36
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -1,
+        15,
+        -36
+      ],
+      "b": [
+        1,
+        15,
+        -36
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -1,
+        11,
+        -36
+      ],
+      "b": [
+        1,
+        11,
+        -36
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -3,
+        11,
+        -35
+      ],
+      "b": [
+        3,
+        14,
+        -35
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -2,
+        10,
+        -35
+      ],
+      "b": [
+        2,
+        15,
+        -35
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -1,
+        15,
+        -35
+      ],
+      "b": [
+        1,
+        15,
+        -35
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -1,
+        10,
+        -35
+      ],
+      "b": [
+        1,
+        10,
+        -35
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        11,
+        -34
+      ],
+      "b": [
+        4,
+        14,
+        -34
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -3,
+        10,
+        -34
+      ],
+      "b": [
+        3,
+        15,
+        -34
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -2,
+        15,
+        -34
+      ],
+      "b": [
+        2,
+        15,
+        -34
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -2,
+        10,
+        -34
+      ],
+      "b": [
+        2,
+        10,
+        -34
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        11,
+        -33
+      ],
+      "b": [
+        4,
+        15,
+        -33
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -3,
+        10,
+        -33
+      ],
+      "b": [
+        3,
+        16,
+        -33
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -2,
+        16,
+        -33
+      ],
+      "b": [
+        2,
+        16,
+        -33
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -2,
+        10,
+        -33
+      ],
+      "b": [
+        2,
+        10,
+        -33
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        11,
+        -32
+      ],
+      "b": [
+        4,
+        15,
+        -32
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -3,
+        10,
+        -32
+      ],
+      "b": [
+        3,
+        16,
+        -32
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -2,
+        16,
+        -32
+      ],
+      "b": [
+        2,
+        16,
+        -32
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -2,
+        10,
+        -32
+      ],
+      "b": [
+        2,
+        10,
+        -32
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        11,
+        -31
+      ],
+      "b": [
+        4,
+        15,
+        -31
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -3,
+        10,
+        -31
+      ],
+      "b": [
+        3,
+        16,
+        -31
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -2,
+        16,
+        -31
+      ],
+      "b": [
+        2,
+        16,
+        -31
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -2,
+        10,
+        -31
+      ],
+      "b": [
+        2,
+        10,
+        -31
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        11,
+        -30
+      ],
+      "b": [
+        5,
+        15,
+        -30
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        10,
+        -30
+      ],
+      "b": [
+        4,
+        16,
+        -30
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -3,
+        16,
+        -30
+      ],
+      "b": [
+        3,
+        16,
+        -30
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -3,
+        10,
+        -30
+      ],
+      "b": [
+        3,
+        10,
+        -30
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        10,
+        -29
+      ],
+      "b": [
+        5,
+        15,
+        -29
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        9,
+        -29
+      ],
+      "b": [
+        4,
+        16,
+        -29
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -3,
+        16,
+        -29
+      ],
+      "b": [
+        3,
+        16,
+        -29
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -3,
+        9,
+        -29
+      ],
+      "b": [
+        3,
+        9,
+        -29
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        10,
+        -28
+      ],
+      "b": [
+        5,
+        15,
+        -28
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        9,
+        -28
+      ],
+      "b": [
+        4,
+        16,
+        -28
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -3,
+        16,
+        -28
+      ],
+      "b": [
+        3,
+        16,
+        -28
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -3,
+        9,
+        -28
+      ],
+      "b": [
+        3,
+        9,
+        -28
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        10,
+        -27
+      ],
+      "b": [
+        5,
+        16,
+        -27
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        9,
+        -27
+      ],
+      "b": [
+        4,
+        17,
+        -27
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -3,
+        17,
+        -27
+      ],
+      "b": [
+        3,
+        17,
+        -27
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -3,
+        9,
+        -27
+      ],
+      "b": [
+        3,
+        9,
+        -27
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        10,
+        -26
+      ],
+      "b": [
+        5,
+        16,
+        -26
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        9,
+        -26
+      ],
+      "b": [
+        4,
+        17,
+        -26
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -3,
+        17,
+        -26
+      ],
+      "b": [
+        3,
+        17,
+        -26
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -3,
+        9,
+        -26
+      ],
+      "b": [
+        3,
+        9,
+        -26
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        10,
+        -25
+      ],
+      "b": [
+        5,
+        16,
+        -25
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        9,
+        -25
+      ],
+      "b": [
+        4,
+        17,
+        -25
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -3,
+        17,
+        -25
+      ],
+      "b": [
+        3,
+        17,
+        -25
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -3,
+        9,
+        -25
+      ],
+      "b": [
+        3,
+        9,
+        -25
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        10,
+        -24
+      ],
+      "b": [
+        6,
+        16,
+        -24
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        9,
+        -24
+      ],
+      "b": [
+        5,
+        17,
+        -24
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        17,
+        -24
+      ],
+      "b": [
+        4,
+        17,
+        -24
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        9,
+        -24
+      ],
+      "b": [
+        4,
+        9,
+        -24
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        10,
+        -23
+      ],
+      "b": [
+        6,
+        16,
+        -23
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        9,
+        -23
+      ],
+      "b": [
+        5,
+        17,
+        -23
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        17,
+        -23
+      ],
+      "b": [
+        4,
+        17,
+        -23
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        9,
+        -23
+      ],
+      "b": [
+        4,
+        9,
+        -23
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        10,
+        -22
+      ],
+      "b": [
+        6,
+        16,
+        -22
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        9,
+        -22
+      ],
+      "b": [
+        5,
+        17,
+        -22
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        17,
+        -22
+      ],
+      "b": [
+        4,
+        17,
+        -22
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        9,
+        -22
+      ],
+      "b": [
+        4,
+        9,
+        -22
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        9,
+        -21
+      ],
+      "b": [
+        6,
+        16,
+        -21
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        -21
+      ],
+      "b": [
+        5,
+        17,
+        -21
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        17,
+        -21
+      ],
+      "b": [
+        4,
+        17,
+        -21
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        8,
+        -21
+      ],
+      "b": [
+        4,
+        8,
+        -21
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        9,
+        -20
+      ],
+      "b": [
+        6,
+        16,
+        -20
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        -20
+      ],
+      "b": [
+        5,
+        17,
+        -20
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        17,
+        -20
+      ],
+      "b": [
+        4,
+        17,
+        -20
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        8,
+        -20
+      ],
+      "b": [
+        4,
+        8,
+        -20
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        9,
+        -19
+      ],
+      "b": [
+        6,
+        16,
+        -19
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        -19
+      ],
+      "b": [
+        5,
+        17,
+        -19
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        17,
+        -19
+      ],
+      "b": [
+        4,
+        17,
+        -19
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        8,
+        -19
+      ],
+      "b": [
+        4,
+        8,
+        -19
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        9,
+        -18
+      ],
+      "b": [
+        6,
+        17,
+        -18
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        -18
+      ],
+      "b": [
+        5,
+        18,
+        -18
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        18,
+        -18
+      ],
+      "b": [
+        4,
+        18,
+        -18
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        8,
+        -18
+      ],
+      "b": [
+        4,
+        8,
+        -18
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        9,
+        -17
+      ],
+      "b": [
+        6,
+        17,
+        -17
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        -17
+      ],
+      "b": [
+        5,
+        18,
+        -17
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        18,
+        -17
+      ],
+      "b": [
+        4,
+        18,
+        -17
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        8,
+        -17
+      ],
+      "b": [
+        4,
+        8,
+        -17
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        9,
+        -16
+      ],
+      "b": [
+        6,
+        17,
+        -16
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        -16
+      ],
+      "b": [
+        5,
+        18,
+        -16
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        18,
+        -16
+      ],
+      "b": [
+        4,
+        18,
+        -16
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        8,
+        -16
+      ],
+      "b": [
+        4,
+        8,
+        -16
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        9,
+        -15
+      ],
+      "b": [
+        6,
+        17,
+        -15
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        -15
+      ],
+      "b": [
+        5,
+        18,
+        -15
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        18,
+        -15
+      ],
+      "b": [
+        4,
+        18,
+        -15
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        8,
+        -15
+      ],
+      "b": [
+        4,
+        8,
+        -15
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        9,
+        -14
+      ],
+      "b": [
+        6,
+        17,
+        -14
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        -14
+      ],
+      "b": [
+        5,
+        18,
+        -14
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        18,
+        -14
+      ],
+      "b": [
+        4,
+        18,
+        -14
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        8,
+        -14
+      ],
+      "b": [
+        4,
+        8,
+        -14
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -7,
+        9,
+        -13
+      ],
+      "b": [
+        7,
+        17,
+        -13
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        8,
+        -13
+      ],
+      "b": [
+        6,
+        18,
+        -13
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        18,
+        -13
+      ],
+      "b": [
+        5,
+        18,
+        -13
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        -13
+      ],
+      "b": [
+        5,
+        8,
+        -13
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -7,
+        9,
+        -12
+      ],
+      "b": [
+        7,
+        17,
+        -12
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        8,
+        -12
+      ],
+      "b": [
+        6,
+        18,
+        -12
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        18,
+        -12
+      ],
+      "b": [
+        5,
+        18,
+        -12
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        -12
+      ],
+      "b": [
+        5,
+        8,
+        -12
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -7,
+        9,
+        -11
+      ],
+      "b": [
+        7,
+        17,
+        -11
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        8,
+        -11
+      ],
+      "b": [
+        6,
+        18,
+        -11
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        18,
+        -11
+      ],
+      "b": [
+        5,
+        18,
+        -11
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        -11
+      ],
+      "b": [
+        5,
+        8,
+        -11
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -7,
+        9,
+        -10
+      ],
+      "b": [
+        7,
+        17,
+        -10
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        8,
+        -10
+      ],
+      "b": [
+        6,
+        18,
+        -10
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        18,
+        -10
+      ],
+      "b": [
+        5,
+        18,
+        -10
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        -10
+      ],
+      "b": [
+        5,
+        8,
+        -10
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -7,
+        9,
+        -9
+      ],
+      "b": [
+        7,
+        17,
+        -9
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        8,
+        -9
+      ],
+      "b": [
+        6,
+        18,
+        -9
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        18,
+        -9
+      ],
+      "b": [
+        5,
+        18,
+        -9
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        -9
+      ],
+      "b": [
+        5,
+        8,
+        -9
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -7,
+        9,
+        -8
+      ],
+      "b": [
+        7,
+        17,
+        -8
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        8,
+        -8
+      ],
+      "b": [
+        6,
+        18,
+        -8
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        18,
+        -8
+      ],
+      "b": [
+        5,
+        18,
+        -8
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        -8
+      ],
+      "b": [
+        5,
+        8,
+        -8
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -7,
+        9,
+        -7
+      ],
+      "b": [
+        7,
+        17,
+        -7
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        8,
+        -7
+      ],
+      "b": [
+        6,
+        18,
+        -7
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        18,
+        -7
+      ],
+      "b": [
+        5,
+        18,
+        -7
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        -7
+      ],
+      "b": [
+        5,
+        8,
+        -7
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -7,
+        9,
+        -6
+      ],
+      "b": [
+        7,
+        17,
+        -6
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        8,
+        -6
+      ],
+      "b": [
+        6,
+        18,
+        -6
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        18,
+        -6
+      ],
+      "b": [
+        5,
+        18,
+        -6
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        -6
+      ],
+      "b": [
+        5,
+        8,
+        -6
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -7,
+        9,
+        -5
+      ],
+      "b": [
+        7,
+        17,
+        -5
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        8,
+        -5
+      ],
+      "b": [
+        6,
+        18,
+        -5
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        18,
+        -5
+      ],
+      "b": [
+        5,
+        18,
+        -5
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        -5
+      ],
+      "b": [
+        5,
+        8,
+        -5
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -7,
+        9,
+        -4
+      ],
+      "b": [
+        7,
+        17,
+        -4
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        8,
+        -4
+      ],
+      "b": [
+        6,
+        18,
+        -4
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        18,
+        -4
+      ],
+      "b": [
+        5,
+        18,
+        -4
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        -4
+      ],
+      "b": [
+        5,
+        8,
+        -4
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -7,
+        9,
+        -3
+      ],
+      "b": [
+        7,
+        17,
+        -3
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        8,
+        -3
+      ],
+      "b": [
+        6,
+        18,
+        -3
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        18,
+        -3
+      ],
+      "b": [
+        5,
+        18,
+        -3
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        -3
+      ],
+      "b": [
+        5,
+        8,
+        -3
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -7,
+        9,
+        -2
+      ],
+      "b": [
+        7,
+        17,
+        -2
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        8,
+        -2
+      ],
+      "b": [
+        6,
+        18,
+        -2
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        18,
+        -2
+      ],
+      "b": [
+        5,
+        18,
+        -2
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        -2
+      ],
+      "b": [
+        5,
+        8,
+        -2
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -7,
+        9,
+        -1
+      ],
+      "b": [
+        7,
+        17,
+        -1
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        8,
+        -1
+      ],
+      "b": [
+        6,
+        18,
+        -1
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        18,
+        -1
+      ],
+      "b": [
+        5,
+        18,
+        -1
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        -1
+      ],
+      "b": [
+        5,
+        8,
+        -1
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -7,
+        9,
+        0
+      ],
+      "b": [
+        7,
+        17,
+        0
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        8,
+        0
+      ],
+      "b": [
+        6,
+        18,
+        0
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        18,
+        0
+      ],
+      "b": [
+        5,
+        18,
+        0
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        0
+      ],
+      "b": [
+        5,
+        8,
+        0
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -7,
+        9,
+        1
+      ],
+      "b": [
+        7,
+        17,
+        1
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        8,
+        1
+      ],
+      "b": [
+        6,
+        18,
+        1
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        18,
+        1
+      ],
+      "b": [
+        5,
+        18,
+        1
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        1
+      ],
+      "b": [
+        5,
+        8,
+        1
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -7,
+        9,
+        2
+      ],
+      "b": [
+        7,
+        17,
+        2
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        8,
+        2
+      ],
+      "b": [
+        6,
+        18,
+        2
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        18,
+        2
+      ],
+      "b": [
+        5,
+        18,
+        2
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        2
+      ],
+      "b": [
+        5,
+        8,
+        2
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -7,
+        9,
+        3
+      ],
+      "b": [
+        7,
+        17,
+        3
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        8,
+        3
+      ],
+      "b": [
+        6,
+        18,
+        3
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        18,
+        3
+      ],
+      "b": [
+        5,
+        18,
+        3
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        3
+      ],
+      "b": [
+        5,
+        8,
+        3
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        9,
+        4
+      ],
+      "b": [
+        6,
+        17,
+        4
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        4
+      ],
+      "b": [
+        5,
+        18,
+        4
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        18,
+        4
+      ],
+      "b": [
+        4,
+        18,
+        4
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        8,
+        4
+      ],
+      "b": [
+        4,
+        8,
+        4
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        9,
+        5
+      ],
+      "b": [
+        6,
+        17,
+        5
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        5
+      ],
+      "b": [
+        5,
+        18,
+        5
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        18,
+        5
+      ],
+      "b": [
+        4,
+        18,
+        5
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        8,
+        5
+      ],
+      "b": [
+        4,
+        8,
+        5
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        9,
+        6
+      ],
+      "b": [
+        6,
+        17,
+        6
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        6
+      ],
+      "b": [
+        5,
+        18,
+        6
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        18,
+        6
+      ],
+      "b": [
+        4,
+        18,
+        6
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        8,
+        6
+      ],
+      "b": [
+        4,
+        8,
+        6
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        9,
+        7
+      ],
+      "b": [
+        6,
+        17,
+        7
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        7
+      ],
+      "b": [
+        5,
+        18,
+        7
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        18,
+        7
+      ],
+      "b": [
+        4,
+        18,
+        7
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        8,
+        7
+      ],
+      "b": [
+        4,
+        8,
+        7
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        9,
+        8
+      ],
+      "b": [
+        6,
+        17,
+        8
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        8
+      ],
+      "b": [
+        5,
+        18,
+        8
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        18,
+        8
+      ],
+      "b": [
+        4,
+        18,
+        8
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        8,
+        8
+      ],
+      "b": [
+        4,
+        8,
+        8
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        9,
+        9
+      ],
+      "b": [
+        6,
+        17,
+        9
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        9
+      ],
+      "b": [
+        5,
+        18,
+        9
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        18,
+        9
+      ],
+      "b": [
+        4,
+        18,
+        9
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        8,
+        9
+      ],
+      "b": [
+        4,
+        8,
+        9
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        9,
+        10
+      ],
+      "b": [
+        6,
+        17,
+        10
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        10
+      ],
+      "b": [
+        5,
+        18,
+        10
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        18,
+        10
+      ],
+      "b": [
+        4,
+        18,
+        10
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        8,
+        10
+      ],
+      "b": [
+        4,
+        8,
+        10
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        9,
+        11
+      ],
+      "b": [
+        6,
+        17,
+        11
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        11
+      ],
+      "b": [
+        5,
+        18,
+        11
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        18,
+        11
+      ],
+      "b": [
+        4,
+        18,
+        11
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        8,
+        11
+      ],
+      "b": [
+        4,
+        8,
+        11
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        9,
+        12
+      ],
+      "b": [
+        6,
+        17,
+        12
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        12
+      ],
+      "b": [
+        5,
+        18,
+        12
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        18,
+        12
+      ],
+      "b": [
+        4,
+        18,
+        12
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        8,
+        12
+      ],
+      "b": [
+        4,
+        8,
+        12
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        9,
+        13
+      ],
+      "b": [
+        6,
+        17,
+        13
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        13
+      ],
+      "b": [
+        5,
+        18,
+        13
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        18,
+        13
+      ],
+      "b": [
+        4,
+        18,
+        13
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        8,
+        13
+      ],
+      "b": [
+        4,
+        8,
+        13
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        9,
+        14
+      ],
+      "b": [
+        6,
+        17,
+        14
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        14
+      ],
+      "b": [
+        5,
+        18,
+        14
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        18,
+        14
+      ],
+      "b": [
+        4,
+        18,
+        14
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        8,
+        14
+      ],
+      "b": [
+        4,
+        8,
+        14
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        9,
+        15
+      ],
+      "b": [
+        6,
+        17,
+        15
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        15
+      ],
+      "b": [
+        5,
+        18,
+        15
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        18,
+        15
+      ],
+      "b": [
+        4,
+        18,
+        15
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        8,
+        15
+      ],
+      "b": [
+        4,
+        8,
+        15
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        9,
+        16
+      ],
+      "b": [
+        6,
+        17,
+        16
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        16
+      ],
+      "b": [
+        5,
+        18,
+        16
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        18,
+        16
+      ],
+      "b": [
+        4,
+        18,
+        16
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        8,
+        16
+      ],
+      "b": [
+        4,
+        8,
+        16
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        9,
+        17
+      ],
+      "b": [
+        6,
+        17,
+        17
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        17
+      ],
+      "b": [
+        5,
+        18,
+        17
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        18,
+        17
+      ],
+      "b": [
+        4,
+        18,
+        17
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        8,
+        17
+      ],
+      "b": [
+        4,
+        8,
+        17
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        9,
+        18
+      ],
+      "b": [
+        6,
+        17,
+        18
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        18
+      ],
+      "b": [
+        5,
+        18,
+        18
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        18,
+        18
+      ],
+      "b": [
+        4,
+        18,
+        18
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        8,
+        18
+      ],
+      "b": [
+        4,
+        8,
+        18
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        9,
+        19
+      ],
+      "b": [
+        6,
+        17,
+        19
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        8,
+        19
+      ],
+      "b": [
+        5,
+        18,
+        19
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        18,
+        19
+      ],
+      "b": [
+        4,
+        18,
+        19
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        8,
+        19
+      ],
+      "b": [
+        4,
+        8,
+        19
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        10,
+        20
+      ],
+      "b": [
+        6,
+        17,
+        20
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        9,
+        20
+      ],
+      "b": [
+        5,
+        18,
+        20
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        18,
+        20
+      ],
+      "b": [
+        4,
+        18,
+        20
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -4,
+        9,
+        20
+      ],
+      "b": [
+        4,
+        9,
+        20
+      ],
+      "mat": "airframe_gray"
+    },
+    {
+      "op": "box",
+      "a": [
+        -6,
+        10,
+        21
+      ],
+      "b": [
+        6,
+        17,
+        21
+      ],
+      "mat": "airframe_white"
+    },
+    {
+      "op": "box",
+      "a": [
+        -5,
+        9,
+        21
+      ],
+      "b": [
+        5,
+        18,
+        21
+      ],
+      "mat": "airframe_white"
+    }
+  ]
+}
