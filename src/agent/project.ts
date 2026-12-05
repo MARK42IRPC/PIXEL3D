@@ -13,6 +13,8 @@ import { hexToLinear } from '../core/color';
 import type { MaterialSeed } from './presets';
 import type { VoxelBuilder } from './builder';
 import type { TimelapseFrame } from '../core/timelapse';
+import type { SceneMarkers } from '../core/markers';
+import { getAgentMarkers, setAgentMarkers } from './markers';
 
 /**
  * Workspace files, not just a scene dump.
@@ -43,13 +45,18 @@ export interface LoadedScene {
   hotbarActive: number;
   settings: ProjectSettings;
   timelapse?: TimelapseFrame[];
+  readonly markers?: SceneMarkers;
 }
 
 export function readProject(input: unknown): LoadedScene {
-  const { world, name, materials, settings, hotbar, timelapse } = parseProject(input);
-  const scene = { world, name, materialSeeds: materials, voxelSizeMm: settings.voxelSizeMm, settings, hotbar: hotbar.slots, hotbarActive: hotbar.active, timelapse };
+  const { world, name, materials, settings, hotbar, timelapse, markers } = parseProject(input);
+  setAgentMarkers(world, markers);
   sourceProjects.set(world, { name, settings, hotbar });
-  return scene;
+  return {
+    world, name, materialSeeds: materials, voxelSizeMm: settings.voxelSizeMm,
+    settings, hotbar: hotbar.slots, hotbarActive: hotbar.active, timelapse,
+    get markers() { return structuredClone(getAgentMarkers(world)); },
+  };
 }
 
 const sourceProjects = new WeakMap<VoxelWorld, { name: string; settings: ProjectSettings; hotbar: HotbarState }>();
@@ -81,7 +88,12 @@ export function toProjectFile(
   };
   const configuredSize = options.voxelSizeMm ?? options.settings?.voxelSizeMm ?? source?.settings.voxelSizeMm ?? 1;
   const settings = { voxelSizeMm: Number.isFinite(configuredSize) && configuredSize > 0 ? Math.min(configuredSize, 100) : 1 };
-  return serializeProject({ name: (options.name ?? source?.name ?? 'untitled').slice(0, 80), settings, materials, hotbar, world: builder.world });
+  const markers = getAgentMarkers(builder.world);
+  if ((markers?.origin && builder.world.get(...markers.origin) !== 0)
+    || markers?.empties.some(({ cell }) => builder.world.get(...cell) !== 0)) {
+    throw new Error('体素不能覆盖场景标记');
+  }
+  return serializeProject({ name: (options.name ?? source?.name ?? 'untitled').slice(0, 80), settings, materials, hotbar, world: builder.world, markers });
 }
 /** Bytes an agent can reason about before it exports a giant GLB. */
 export function estimateProjectCells(world: VoxelWorld): { voxels: number; chunks: number; jsonBytes: number } {

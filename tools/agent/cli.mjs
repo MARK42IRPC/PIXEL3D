@@ -22,7 +22,7 @@ const commands = {
   preview: [preview, previewFlags],
   art: [art, previewFlags],
   review: [review, { ...previewFlags, 'no-render': BOOL, footprint: STR, 'min-score': STR, 'max-detached': STR, profile: STR, 'expected-islands': STR }],
-  inspect: [inspect, { slice: STR, region: STR, profile: STR, palette: BOOL, islands: BOOL }],
+  inspect: [inspect, { slice: STR, region: STR, profile: STR, palette: BOOL, islands: BOOL, markers: BOOL }],
   export: [exportFile, { kind: STR, out: STR, texels: STR, 'no-atlas': BOOL, mm: STR, split: BOOL, bake: BOOL, bevel: STR, samples: STR, bounces: STR, fps: STR, hold: STR, frames: STR }],
   verify: [verify, { ...cameraFlags, file: STR }],
   history: [history, { action: STR, step: STR }],
@@ -238,7 +238,7 @@ async function apply(flags, paths) {
       before, voxels, delta: voxels - before, elapsedMs: Date.now() - started,
       captured: captured.length, timelapseFrames: file.timelapse?.length ?? 0,
       snapshot: checkpoint && { step: checkpoint.index, file: relativeToRoot(checkpoint.file) },
-      ops: result.results.map(({ terrain, ...op }) => op),
+      ops: result.results.map(({ terrain, ...op }) => op), markers: file.markers,
     };
     const lines = data.ops.slice(0, 12).map((op) => `  [${op.index}] ${op.label ?? op.op}  写 ${op.placed} / 删 ${op.removed}`);
     if (data.ops.length > lines.length) lines.push(`  其余 ${data.ops.length - lines.length} 组见 --json`);
@@ -452,12 +452,18 @@ async function inspect(flags, paths) {
           sample: island.sample,
         }))
       : undefined;
-    const data = { ok: true, name: scene.name, stats: conciseStats(stats), slice, column, palette, islands };
+    const markers = flags.markers ? scene.markers ?? { origin: null, empties: [] } : undefined;
+    const data = { ok: true, name: scene.name, stats: conciseStats(stats), slice, column, palette, islands, markers };
     output(flags, data, [
       `${scene.name} · ${stats.size.join('×')} · ${stats.voxels} 体素 · ${stats.islands.length} 个面相连组件`,
       ...(islands
         ? islands.map((item) => `  [${item.tag}] ${item.size} 体素 · 尺寸 ${item.dimensions.join('×')} · 盒 [${item.bounds.min.join(',')}]..[${item.bounds.max.join(',')}] · 主材 ${item.topMaterial}${item.grounded ? ' · 接地' : ' · 独立'}`)
         : (palette ?? stats.materialUsage.slice(0, 8)).map((entry) => `  #${entry.id} ${entry.name} · ${entry.count}${entry.baseColor ? ` · ${entry.baseColor} · 粗糙 ${entry.roughness} / 金属 ${entry.metallic}` : ''}`)),
+      ...(markers ? [
+        `  场景原点：${markers.origin ? `[${markers.origin}]` : '未设置'} · ${markers.empties.length} 个空物体`,
+        ...markers.empties.map(({ name, cell, forward, rotation }) =>
+          `  ${name} · [${cell}] · 前向 [${forward}] · 局部 XYZ [${rotation ?? [0, 0, 0]}]°`),
+      ] : []),
       ...(slice ? [`y=${slice.y} · 原点 ${slice.min[0]},${slice.min[2]}`, ...slice.rows, `图例 ${JSON.stringify(slice.legend)}`] : []),
       ...(column ? [`x=${column.x}, z=${column.z}`, ...column.cells.map((cell) => `  y=${cell.y} ${cell.material}`)] : []),
     ].join('\n'));
@@ -485,7 +491,7 @@ async function exportSingleGlb(harness, scene, targetFile, { texels, noAtlas, ba
   const hasUsedRandomization = targetScene.materials.some(
     (material) => targetScene.world.materialCounts.has(material.id) && materialHasRandomization(material),
   );
-  if (bake || (!noAtlas && (texels || hasUsedRandomization))) {
+  if (targetScene.world.voxelCount > 0 && (bake || (!noAtlas && (texels || hasUsedRandomization)))) {
     const { bakeRaytracedSurface } = await harness.load('/src/render/raytrace/bake.ts');
     const { encodeBakedImages } = await harness.load('/src/core/export/textureEncoding.ts');
     const maxSamples = samples ?? 16384;
@@ -560,8 +566,10 @@ async function exportFile(flags, paths) {
       }, `已导出 ${relativeToRoot(target)} · ${scene.timelapse.length} 张 PNG · ${fps} 帧/秒`);
       return;
     }
+    const islandExport = flags.split || kind !== 'pixel3d' ? await harness.load('/src/core/export/splitIslands.ts') : null;
+    islandExport?.assertMarkerExportIsland(scene);
     if (flags.split) {
-      const { splitProjectByIslands, formatSplitFilename } = await harness.load('/src/core/export/splitIslands.ts');
+      const { splitProjectByIslands, formatSplitFilename } = islandExport;
       const parts = splitProjectByIslands(scene);
       if (!parts.length) throw new Error('场景里还没有体素，无法拆件导出');
       const { dir, base, ext } = resolveSplitTarget(flags, paths, json.name, kind);
@@ -685,7 +693,7 @@ async function help(flags) {
   preview [--views sheet] [--size 960x720] [--mode pbr|clay|albedo] [--lighting studio|golden|sunset|overcast|night] [--tight]
   art     [--size 1200x900]  生成美术总监审查包：六视角 + 主视/侧视/背视/顶视(素模) + 最大孤岛特写
   review  同 preview，可加 --no-render --profile landscape|prop|hard-surface --footprint 128x128 --min-score 90 --max-detached 0 --expected-islands N
-  inspect [--palette] [--islands] [--slice=0 --region x0,y0,z0,x1,y1,z1] [--profile x,z]
+  inspect [--palette] [--islands] [--markers] [--slice=0 --region x0,y0,z0,x1,y1,z1] [--profile x,z]
   export  [--kind glb|pixel3d|stl|timelapse] [--out 文件或目录]
           延时摄影：export --kind timelapse [--fps 4] [--hold 2] [--frames PNG目录]
           GLB： [--texels 2 | --no-atlas] [--bake --samples 32 --bounces 8 --bevel 0.25] [--split]

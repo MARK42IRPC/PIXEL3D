@@ -387,7 +387,11 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     camera.up.xyz * ((1.0 - uv.y * 2.0) * tanHalfFov)
   );
   let color = radiance(camera.origin.xyz, direction, &state);
-  accum[pixel] = accum[pixel] + vec4f(color, 1.0);
+  if (sampleIndex == 0u) {
+    accum[pixel] = vec4f(color, 1.0);
+  } else {
+    accum[pixel] = accum[pixel] + vec4f(color, 1.0);
+  }
 }
 `;
 
@@ -452,7 +456,6 @@ export class GpuRaytracer {
   private materialBuffer: any = null;
   private brickBuffer: any = null;
   private accumBuffer: any = null;
-  private zeros: Uint8Array = new Uint8Array(0);
   private width = 1;
   private height = 1;
   private disposed = false;
@@ -543,7 +546,6 @@ export class GpuRaytracer {
       size: byteLength,
       usage: (globalThis as any).GPUBufferUsage.STORAGE | (globalThis as any).GPUBufferUsage.COPY_DST,
     });
-    this.zeros = new Uint8Array(byteLength);
     this.buildBindGroups();
   }
 
@@ -604,12 +606,7 @@ export class GpuRaytracer {
     this.buildBindGroups();
   }
 
-  reset(): void {
-    if (!this.accumBuffer) return;
-    this.device.queue.writeBuffer(this.accumBuffer, 0, this.zeros);
-  }
-
-  renderSample(camera: RtCamera, sampleIndex: number): void {
+  renderSample(camera: RtCamera, sampleIndex: number): Promise<void> | undefined {
     if (!this.accumBuffer || !this.computeBindGroup || !this.renderBindGroup) return;
     const cameraData = new Float32Array(24);
     cameraData.set(camera.origin, 0);
@@ -641,6 +638,7 @@ export class GpuRaytracer {
     render.draw(3);
     render.end();
     this.device.queue.submit([encoder.finish()]);
+    return this.device.queue.onSubmittedWorkDone();
   }
 
   dispose(): void {

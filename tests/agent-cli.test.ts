@@ -8,6 +8,16 @@ import { describe, expect, it } from 'vitest';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const cli = path.join(root, 'tools', 'agent', 'cli.mjs');
 
+function runFailed(project: string, ...args: string[]) {
+  try {
+    run(project, ...args);
+  } catch (error: unknown) {
+    if (!(error instanceof Error) || !('stdout' in error)) throw error;
+    return JSON.parse(String(error.stdout));
+  }
+  throw new Error(`Expected command to fail: ${args.join(' ')}`);
+}
+
 function run(project: string, ...args: string[]): string {
   return execFileSync(process.execPath, [cli, ...args, '--project', project, '--json'], {
     cwd: root,
@@ -72,4 +82,38 @@ describe('headless CLI workspace transaction', () => {
       rmSync(parent, { recursive: true, force: true });
     }
   }, 45_000);
+
+  it('applies, inspects, exports and undoes scene marker patches', () => {
+    const project = mkdtempSync(path.join(tmpdir(), 'pixel3d-marker-cli-'));
+    const scene = path.join(project, 'scene.pixel3d.json');
+    const ops = path.join(project, 'patch.json');
+    const origin = [0, -1, 0];
+    const cell = [2, 0, 0];
+    const markers = { origin, empties: [{ name: 'Mount', cell, forward: [0, 0, 1], rotation: [0, 33.5, -90] }] };
+    const inspect = () => JSON.parse(run(project, 'inspect', '--markers')).markers;
+    const patch = (batch: unknown) => writeFileSync(ops, JSON.stringify(batch));
+    try {
+      patch([{ op: 'setOrigin', cell: origin }, { op: 'placeEmpty', cell }, { op: 'editEmpty', cell, name: 'Mount', rotation: [0, 33.5, -90] }]);
+      const dry = JSON.parse(run(project, 'apply', '--file', ops, '--dry-run'));
+      expect(dry).toMatchObject({ ok: true, dryRun: true, voxels: 0, markers });
+      expect(JSON.parse(run(project, 'apply', '--file', ops))).toMatchObject({ ok: true, markers });
+      expect(inspect()).toEqual(markers);
+      const saved = readFileSync(scene, 'utf8');
+      expect(readFileSync(path.resolve(root, JSON.parse(run(project, 'export', '--kind', 'pixel3d')).file), 'utf8')).toBe(saved);
+      expect(runFailed(project, 'export', '--kind', 'glb', '--bake')).toMatchObject({ ok: false, error: expect.stringContaining('当前没有体素') });
+      patch([{ op: 'clearOrigin' }, { op: 'box', a: [1, 0, 0], b: cell, mat: 'stone' }]);
+      expect(runFailed(project, 'apply', '--file', ops)).toMatchObject({ ok: false, errorIndex: 1 });
+      expect(readFileSync(scene, 'utf8')).toBe(saved);
+      patch([{ op: 'box', a: [0, 0, 0], b: [0, 0, 0], mat: 'stone' }, { op: 'box', a: [1, 1, 0], b: [1, 1, 0], mat: 'stone' }]);
+      expect(JSON.parse(run(project, 'apply', '--file', ops))).toMatchObject({ ok: true, voxels: 2, markers });
+      expect(runFailed(project, 'export', '--kind', 'stl')).toMatchObject({ ok: false, error: expect.stringContaining('当前有多个孤岛') });
+      expect(runFailed(project, 'export', '--kind', 'pixel3d', '--split')).toMatchObject({ ok: false, error: expect.stringContaining('当前有多个孤岛') });
+      patch([{ op: 'clearOrigin' }, { op: 'removeEmpty', cell }]);
+      expect(JSON.parse(run(project, 'apply', '--file', ops))).toMatchObject({ ok: true, markers: { origin: null, empties: [] } });
+      expect(JSON.parse(run(project, 'history', '--action', 'undo')).ok).toBe(true);
+      expect(inspect()).toEqual(markers);
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
+  }, 60_000);
 });

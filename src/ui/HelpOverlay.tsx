@@ -1,50 +1,30 @@
-const ROWS: Array<[string, string]> = [
+const ROWS: [string, string][] = [
   ['点击画面', '进入第一人称并锁定鼠标'],
-  ['W A S D', '前后左右移动'],
-  ['Space / Shift', '上升 / 下降'],
+  ['WASD', '前后左右移动'],
+  ['空格 / Shift', '上升 / 下降'],
   ['Ctrl', '按住加速'],
-  ['左键', '摧毁方块（可拖动）'],
-  ['右键', '放置方块（可拖动）'],
-  ['中键 / F', '拾取鼠标下的材质到当前槽位'],
-  ['左 / 右键冷却', '140 ms，防止单击产生连续操作'],
-  ['1–9 / 滚轮', '切换快捷栏'],
-  ['B', '切换建造形状：单点 / 长条 / 平面 / 球体 / 立方体'],
-  ['R', '切换方向：跟随准星法线，或依次锁定 +X / -X / +Y / -Y / +Z / -Z'],
-  ['C', '切换锚点：中心点 / 角落 / 边中心 / 面中心'],
-  ['Ctrl+S', '打开导出面板（含工程 JSON / 自动保存列表）'],
-  ['L', '打开建造工具面板：形状 / 方向 / 锚点 / 尺寸'],
-  ['E', '打开 / 关闭材质库'],
+  ['左键', '拆除方块'],
+  ['右键', '放置方块；曲线模式下一次添加一个控制点'],
+  ['Y / N', '沿曲线放置 / 消除体素'],
+  ['Backspace', '移除最后一个曲线控制点'],
+  ['中键 / F', '拾取准星下方块的材质'],
+  ['1–9 / 滚轮', '切换快捷栏槽位'],
+  ['R', '编辑高亮空物体的名称和旋转；未瞄准空物体时调整笔刷方向'],
+  ['C', '调整笔刷锚点'],
+  ['E / L', '打开菜单 / 直达工具页'],
+  ['Ctrl+S', '打开导出页'],
   ['Ctrl+Z / Ctrl+Shift+Z', '撤销 / 重做'],
-  ['Esc', '退出鼠标锁定；再次按下打开 / 关闭设置菜单'],
-  ['Alt', '强制退出鼠标锁定'],
-  ['H / F1', '显示本帮助'],
-  ['光追 / 光栅', '操作完全一致，光追仅替换预览画面'],
+  ['Esc / Alt', '释放鼠标；未锁定时 Esc 打开或关闭菜单'],
 ];
 
-export function HelpOverlay({ onClose }: { onClose(): void }) {
+export function HelpPage() {
   return (
-    <div className="panel-backdrop" onMouseDown={onClose}>
-      <div className="panel help-panel" onMouseDown={(event) => event.stopPropagation()}>
-        <header className="panel-header">
-          <div>
-            <h2>操作 / CONTROLS</h2>
-            <p>搭、拆、撤销、拾取是使用频率最高的四个动作。</p>
-          </div>
-          <button type="button" className="icon-button" onClick={onClose}>✕</button>
-        </header>
-        <div className="help-grid">
-          {ROWS.map(([key, description]) => (
-            <div className="help-row" key={key}>
-              <kbd>{key}</kbd>
-              <span>{description}</span>
-            </div>
-          ))}
+    <div className="help-grid">
+      {ROWS.map(([key, description]) => (
+        <div className="help-row" key={key}>
+          <kbd>{key}</kbd><span>{description}</span>
         </div>
-        <footer className="panel-footer mono">
-          v0.1 · 光栅 / 光追预览 · 导出 GLB（可选光追烘焙贴图）/ STL / 工程 JSON
-        </footer>
-      </div>
+      ))}
     </div>
   );
 }
-

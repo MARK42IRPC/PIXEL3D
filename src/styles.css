@@ -112,6 +112,8 @@ code,
 }
 
 .voxel-canvas {
+  position: relative;
+  z-index: 2;
   display: block;
   width: 100%;
   height: 100%;
@@ -125,7 +127,7 @@ code,
   width: 100%;
   height: 100%;
   display: none;
-  z-index: 2;
+  z-index: 1;
   pointer-events: none;
 }
 
@@ -3018,4 +3020,63 @@ kbd {
   color: var(--muted);
   font-size: 11px;
   font-weight: 400;
+}
+
+.app { --shortcut-height: 37px; }
+.app .bottom-dock { bottom: calc(var(--shortcut-height) + 14px); }
+
+.shortcut-bar {
+  position: absolute;
+  z-index: 15;
+  inset: auto 0 0;
+  height: var(--shortcut-height);
+  display: flex;
+  align-items: center;
+  justify-content: safe center;
+  gap: 8px 15px;
+  padding: 0 12px;
+  overflow: auto hidden;
+  scrollbar-width: thin;
+  background: #101719f5;
+  border-top: 1px solid var(--line-strong);
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.shortcut-bar span { display: inline-flex; align-items: center; gap: 5px; }
+.shortcut-bar kbd, .menu-button kbd {
+  color: var(--cyan);
+  padding: 1px 4px;
+  border: 1px solid var(--line-strong);
+  background: #151e21;
+  font: inherit;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.material-hud-preview {
+  position: absolute;
+  z-index: 15;
+  right: 16px;
+  bottom: calc(var(--shortcut-height) + 14px);
+  display: grid;
+  width: 136px;
+  max-width: calc(50vw - 24px);
+  background: #11181de8;
+  border: 1px solid var(--line-strong);
+  color: var(--text);
+  pointer-events: none;
+}
+.material-hud-preview canvas { display: block; width: 100%; aspect-ratio: 160 / 154; }
+.material-hud-preview div { display: grid; gap: 2px; padding: 5px 8px; border-top: 1px solid var(--line); font-size: 11px; }
+.material-hud-preview span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.material-hud-preview code { color: var(--muted); font-size: 10px; }
+
+@media (max-width: 850px) {
+  .material-hud-preview { width: 86px; right: 8px; bottom: calc(var(--shortcut-height) + 135px); }
+}
+@media (max-width: 560px) {
+  .shortcut-bar { gap: 9px; }
+  .app .bottom-dock { max-width: calc(100vw - 12px); }
 }

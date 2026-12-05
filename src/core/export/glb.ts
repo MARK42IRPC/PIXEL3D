@@ -1,8 +1,10 @@
 import { hexToLinear } from '../color';
 import { materialHasRandomization } from '../materials';
+import { getExportOrigin, markerCenter, resolveMarkerQuaternion } from '../markers';
 import type { ProjectData } from '../serialize';
 import { meshWorld } from '../mesher';
 import { encodePng } from './png';
+import { assertMarkerExportIsland } from './splitIslands';
 import {
   bakeRaytracedSurface,
   type BakedSurface,
@@ -84,6 +86,26 @@ export function exportGlb(
   name = project.name,
   options: GlbExportOptions = {},
 ): ArrayBuffer {
+  assertMarkerExportIsland(project);
+  const sceneName = name || 'PIXEL3D';
+  const origin = getExportOrigin(project.markers);
+  const markerNodes = (project.markers?.empties ?? []).map((marker) => {
+    const [x, y, z] = markerCenter(marker.cell);
+    return {
+      name: marker.name,
+      translation: [x - origin[0], y - origin[1], z - origin[2]],
+      rotation: resolveMarkerQuaternion(marker.forward, marker.rotation),
+    };
+  });
+  const root = {
+    name: sceneName,
+    ...(markerNodes.length > 0 && { children: markerNodes.map((_, i) => i + 1) }),
+  };
+  const scene = {
+    asset: { version: '2.0', generator: 'PIXEL3D v0.1' },
+    scene: 0,
+    scenes: [{ name: sceneName, nodes: [0] }],
+  };
   const needsSurfaceAtlas = project.materials.some(
     (material) => project.world.materialCounts.has(material.id) && materialHasRandomization(material),
   );
@@ -125,7 +147,8 @@ export function exportGlb(
     return views.length - 1;
   };
 
-  const positionView = pushView(new Uint8Array(mesh.positions.buffer, mesh.positions.byteOffset, mesh.positions.byteLength), ARRAY_BUFFER);
+  const positions = project.markers?.origin ? mesh.positions.map((value, index) => value - origin[index % 3]) : mesh.positions;
+  const positionView = pushView(new Uint8Array(positions.buffer, positions.byteOffset, positions.byteLength), ARRAY_BUFFER);
   const normalView = pushView(new Uint8Array(mesh.normals.buffer, mesh.normals.byteOffset, mesh.normals.byteLength), ARRAY_BUFFER);
   const uvView = pushView(new Uint8Array(mesh.uvs.buffer, mesh.uvs.byteOffset, mesh.uvs.byteLength), ARRAY_BUFFER);
   const colorView = pushView(new Uint8Array(mesh.colors.buffer, mesh.colors.byteOffset, mesh.colors.byteLength), ARRAY_BUFFER);
@@ -136,8 +159,8 @@ export function exportGlb(
     componentType: FLOAT,
     count: vertexCount,
     type: 'VEC3',
-    min: boundsOf(mesh.positions, 3),
-    max: maxBoundsOf(mesh.positions, 3),
+    min: boundsOf(positions, 3),
+    max: maxBoundsOf(positions, 3),
   }) - 1;
   const normalAccessor = accessors.push({
     bufferView: normalView,
@@ -291,11 +314,9 @@ export function exportGlb(
   const bin = concat(chunks);
 
   const gltf: Record<string, unknown> = {
-    asset: { version: '2.0', generator: 'PIXEL3D v0.1' },
-    scene: 0,
-    scenes: [{ name: name || 'PIXEL3D', nodes: [0] }],
-    nodes: [{ name: name || 'PIXEL3D', mesh: 0 }],
-    meshes: [{ name: name || 'PIXEL3D', primitives }],
+    ...scene,
+    nodes: [{ ...root, mesh: 0 }, ...markerNodes],
+    meshes: [{ name: sceneName, primitives }],
     materials,
     accessors,
     bufferViews: views,
@@ -330,12 +351,16 @@ export function exportGlb(
     if (extensionSet.size > 0) gltf.extensionsUsed = Array.from(extensionSet);
   }
 
+  return packGlb(gltf, bin);
+}
+
+function packGlb(gltf: Record<string, unknown>, bin?: Uint8Array): ArrayBuffer {
   const jsonText = JSON.stringify(gltf);
   const jsonBytes = new TextEncoder().encode(jsonText);
   const jsonPadding = (4 - (jsonBytes.byteLength % 4)) % 4;
   const jsonLength = jsonBytes.byteLength + jsonPadding;
 
-  const totalLength = 12 + 8 + jsonLength + 8 + bin.byteLength;
+  const totalLength = 12 + 8 + jsonLength + (bin ? 8 + bin.byteLength : 0);
   const out = new ArrayBuffer(totalLength);
   const view = new DataView(out);
   let offset = 0;
@@ -350,9 +375,11 @@ export function exportGlb(
   for (let i = 0; i < jsonPadding; i++) new Uint8Array(out)[offset + i] = 0x20;
   offset += jsonPadding;
 
-  view.setUint32(offset, bin.byteLength, true); offset += 4;
-  view.setUint32(offset, BIN_CHUNK, true); offset += 4;
-  new Uint8Array(out, offset, bin.byteLength).set(bin);
+  if (bin) {
+    view.setUint32(offset, bin.byteLength, true); offset += 4;
+    view.setUint32(offset, BIN_CHUNK, true); offset += 4;
+    new Uint8Array(out, offset, bin.byteLength).set(bin);
+  }
 
   return out;
 }

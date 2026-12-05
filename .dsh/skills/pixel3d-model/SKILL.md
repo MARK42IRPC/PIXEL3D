@@ -13,7 +13,8 @@ description: 用 PIXEL3D 无头工具制作、检查和修改 PBR 体素资产�
 2. **分批建模与试运行**：把主体写进批次 JSON，先用 `apply --file 路径 --dry-run` 验证，再去掉 `--dry-run` 提交。小修可用 `apply --op`；复杂 JSON 建议写文件。
    - 基础与硬表面原语：`box`、`wedge`（斜坡/楔形装甲，支持 `invert` 倒置）、`cylinder`/`disc`（支持 `innerRadius` 直接画空心环/炮筒，不误删内部结构）、`ellipsoid`、`line`、`repaint`、`copy`（支持 `count` 线性阵列）、`move`、`mirror`。
    - 诊断工具：`inspect --palette` 查材质用量、`inspect --islands` 列出每个 6 邻接孤岛的序号/尺寸/包围盒/主材、`inspect --profile x,z` 查纵列、`inspect --slice=0 --region x0,y0,z0,x1,y1,z1` 查切片。
-   - `--fresh` 只用于完整配方重建；每次提交前会留快照，`history --action undo` 可回退。
+   - 标记操作：`setOrigin`、`clearOrigin`、`placeEmpty`、`editEmpty`、`removeEmpty`。按 `cell: [x,y,z]` 定位，`rotation: [rx,ry,rz]` 是局部 XYZ 旋转角度（度）；用 `inspect --markers --json` 确认结果。标记格不能与体素或其他标记重叠。
+   - `--fresh` 只用于完整配方重建，保留已有标记；每次提交前会留快照，`history --action undo` 可回退。
 3. **多视角观察与局部特写**：用 `review --views sheet --size 800x600 --profile <landscape|prop|hard-surface>` 生成六视角总览与检查报告。细长载具或道具加 `--tight` 紧凑取景；局部细节用 `preview --views hero,side --focus x0,y0,z0,x1,y1,z1`。必须用 `read_image` 审视实际图片。`--mode clay` 查形体与接缝，`--mode albedo` 查配色。
 4. **美术总监审查循环（造型类任务必做）**：体块比例成型后，运行 `node tools/agent/cli.mjs art --project <目录>` 生成审查包，用 `subagent` 启动一名**美术总监子 agent**，按 [art-director.md](art-director.md) 的模板与输出格式给出批评：六项评分、阻塞级问题、增强建议。据意见修改后重跑 `art`，用相同视角对比，**循环到没有阻塞级问题**再进入导出。该子 agent 看不到当前对话，启动时必须在 prompt 里写全图片的绝对路径、尺寸、材质数、孤岛要求和配色前提。美术总监的意见与硬性要求冲突时应当拒绝并说明理由，不要盲从。
 5. **迭代打磨与机械验收**：按图片与报告定位问题（背面穿帮、部件误粘连、发光过曝、刻线过粗、轮廓太方），每轮改一组参数后以相同视角复查。
@@ -24,6 +25,7 @@ description: 用 PIXEL3D 无头工具制作、检查和修改 PBR 体素资产�
    - 常规 PBR 表面图集：`export --kind glb --texels 2`
    - 完整光追光照烘焙：`export --kind glb --bake --texels 4 --samples 32 --bevel 0.25`
    - 按孤岛自动拆件并逐件烘焙按序号导出（`-01`、`-02`…）：加 `--split`
+   - 有场景原点或空物体标记时，GLB、STL 和 `--split` 导出要求恰好一个 6 邻接体素孤岛；仅含标记的工程可保存，但不能导出这些资产。
    - 导出后必须用 `verify --file 成品路径 --views hero,closeup` 经 Khronos 校验器与原生 GLTFLoader 回读确认。
 
 ## 实战避坑经验（PBR 与造型）

@@ -2,11 +2,10 @@ import { editor } from '../editor/Editor';
 import { useEditor } from './useEditor';
 
 interface TopBarProps {
-  onExport(): void;
   onMenu(): void;
 }
 
-export function TopBar({ onExport, onMenu }: TopBarProps) {
+export function TopBar({ onMenu }: TopBarProps) {
   const state = useEditor();
 
   return (
@@ -44,26 +43,8 @@ export function TopBar({ onExport, onMenu }: TopBarProps) {
       </div>
 
       <div className="topbar-actions">
-        <button type="button" className={`settings-toggle${state.timelapse.recording ? ' active' : ''}`}
-          aria-label="连续抓帧" aria-pressed={state.timelapse.recording}
-          title="延时摄影 · 每次完成建模操作时抓帧" onClick={() => editor.toggleTimelapseRecording()}>
-          录帧{state.timelapse.count > 0 ? ` · ${state.timelapse.count}` : ''}
-        </button>
-        <button type="button" className={`settings-toggle${state.timelapse.next ? ' active' : ''}`}
-          aria-label="仅抓下一帧" aria-pressed={state.timelapse.next}
-          title="延时摄影 · 仅在下一次有效建模操作后抓帧" onClick={() => editor.toggleNextTimelapseFrame()}>
-          下一帧
-        </button>
-        <button
-          type="button"
-          className="menu-button"
-          onClick={onMenu}
-          title="菜单与设置 (Esc)"
-        >
-          菜单
-        </button>
-        <button type="button" className="ghost-button" onClick={onExport}>
-          导出
+        <button type="button" className="menu-button" onClick={onMenu} title="编辑器菜单 (E)">
+          <kbd>E</kbd> 菜单
         </button>
       </div>
     </header>

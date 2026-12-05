@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useEditor } from './useEditor';
 import { editor } from '../editor/Editor';
 import {
@@ -12,8 +13,15 @@ import {
   type BrushShape,
   type BrushSign,
 } from '../core/brush';
+import { CURVE_MAX_POINTS, CURVE_MAX_RADIUS, CURVE_MODES, type CurveMode } from '../core/curve';
+import { normalizeEmptyMarkerName, type MarkerCell, type MarkerTool } from '../core/markers';
 
-/** Convenience sizes offered per shape; sphere and cube stop sooner. */
+const MARKER_TOOLS = ['empty', 'origin'] as const;
+export const MARKER_TOOL_LABELS: Record<MarkerTool, string> = {
+  empty: '空对象',
+  origin: '原点方块',
+};
+
 const PRESETS: Record<BrushShape, number[]> = {
   single: [],
   line: [2, 4, 8, 16, 32],
@@ -22,253 +30,287 @@ const PRESETS: Record<BrushShape, number[]> = {
   cube: [2, 3, 4, 8, 16],
 };
 
-const SHAPE_HINTS: Record<BrushShape, string> = {
-  single: '单块放置',
-  line: '沿一个轴延伸',
-  plane: '沿两个轴铺开',
-  sphere: '实心球体',
-  cube: '实心立方体',
+const CURVE_LABELS: Record<CurveMode, string> = {
+  linear: '折线',
+  bezier: '贝塞尔',
+  'catmull-rom': 'Catmull–Rom',
 };
 
-const AXIS_HINTS: Record<number, string> = {
-  [0]: 'X 轴方向',
-  [1]: 'Y 轴方向',
-  [2]: 'Z 轴方向',
+const DIAGRAMS: Record<BrushShape | 'curve' | CurveMode | MarkerTool, string> = {
+  empty: 'M20 5 32 16 20 27 8 16 20 5Zm0 0v22M8 16h24m0 0 5-4m-5 4 5 4',
+  origin: 'M20 6 29 11v10l-9 5-9-5V11l9-5Zm-9 5 9 5 9-5m-9 5v10m0-20V2m9 19 7 4m-25-4-7 4',
+  single: 'M20 9 26 12.5v7L20 23l-6-3.5v-7L20 9Zm-6 3.5 6 3.5 6-3.5M20 16v7',
+  line: 'M5 19 29 5l6 3.5v7L11 29l-6-3.5V19Zm0 0 6 3.5L35 8.5M11 22.5V29m6-10v7m6-10.5v7m6-10.5v7',
+  plane: 'm3 16 17-10 17 10-17 10L3 16Zm6-3.5 17 10m-11-13L32 19.5M9 19.5l17-10m-11 13 17-10',
+  sphere: 'M20 4a12 12 0 1 1 0 24 12 12 0 0 1 0-24Zm0 0c8 0 8 24 0 24s-8-24 0-24ZM8 16h24',
+  cube: 'M20 3 33 10.5v12L20 30 7 22.5v-12L20 3ZM7 10.5 20 18l13-7.5M20 18v12M13.5 6.75l13 7.5v12m0-19.5-13 7.5v12M7 16.5l13 7.5 13-7.5',
+  curve: 'M4 24C13 24 13 7 23 7s8 13 13 13M4 22v4m32-8v4',
+  linear: 'M4 24 15 9l12 12 9-8M4 22v4m32-15v4',
+  bezier: 'M4 24C13 7 27 7 36 24m-32 0 11-15m10 0 11 15',
+  'catmull-rom': 'M4 24Q9 24 14 10t11 5 11 8M4 22v4m32-5v4',
 };
 
-/** "跟随法线 +Y" / "锁定 -X" — the readout has to show the sign too. */
-function directionText(locked: boolean, axis: BrushAxis, sign: BrushSign): string {
-  const label = signedAxisLabel(axis, sign);
-  return (locked ? '锁定 ' : '法线 ') + label;
+function ToolDiagram({ kind }: { kind: keyof typeof DIAGRAMS }) {
+  return (
+    <svg className="brush-diagram" aria-hidden="true" viewBox="0 0 40 32">
+      <path d={DIAGRAMS[kind]} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
+    </svg>
+  );
 }
 
-/** Compact HUD strip showing the active build-tool state. */
+function directionText(locked: boolean, axis: BrushAxis, sign: BrushSign): string {
+  return (locked ? '锁定 ' : '法线 ') + signedAxisLabel(axis, sign);
+}
+
 export function ToolReadout() {
   const state = useEditor();
-  const brush = state.brush;
-  const directional = brush.shape === 'line' || brush.shape === 'plane';
-  const axisText = directionText(brush.axis !== null, state.brushAxis, state.brushSign);
+  const { brush, curve, markers, markerTool } = state;
+  if (markerTool) {
+    return (
+      <div className="tool-readout">
+        <span className="tool-chip">{MARKER_TOOL_LABELS[markerTool]}</span>
+        <span className="tool-chip">{markerTool === 'empty'
+          ? <><strong>{markers.empties.length}</strong> 个空对象</>
+          : markers.origin?.join(', ') ?? '未放置'}</span>
+      </div>
+    );
+  }
+  if (curve.enabled) {
+    return (
+      <div className="tool-readout">
+        <span className="tool-chip">曲线 · {CURVE_LABELS[curve.mode]}</span>
+        <span className="tool-chip">半径 {curve.radius}</span>
+        <span className="tool-chip"><strong>{curve.points.length}</strong> 点</span>
+      </div>
+    );
+  }
+
+  const single = brush.shape === 'single';
   return (
     <div className="tool-readout">
-      <span className="tool-chip">
-        <kbd>B</kbd>
-        {BRUSH_SHAPE_LABELS[brush.shape]}
-      </span>
-      <span className={'tool-chip' + (directional ? '' : ' tool-chip-muted')}>
-        <kbd>R</kbd>
-        {axisText}
-      </span>
-      {brush.shape === 'single' ? null : (
-        <span className="tool-chip">
-          <kbd>C</kbd>
-          {BRUSH_ANCHOR_LABELS[brush.anchor]}
-        </span>
+      <span className="tool-chip"><kbd>B</kbd>{BRUSH_SHAPE_LABELS[brush.shape]}</span>
+      {!single && (
+        <>
+          <span className="tool-chip"><kbd>R</kbd>{directionText(brush.axis !== null, state.brushAxis, state.brushSign)}</span>
+          <span className="tool-chip"><kbd>C</kbd>{BRUSH_ANCHOR_LABELS[brush.anchor]}</span>
+          <span className="tool-chip"><kbd>L</kbd>尺寸 {brush.size}</span>
+        </>
       )}
-      <span className="tool-chip">
-        <kbd>L</kbd>
-        {brush.shape === 'single' ? '尺寸 1' : '尺寸 ' + brush.size}
-      </span>
-      <span className="tool-chip tool-chip-count">
-        <strong>{state.brushCells.toLocaleString()}</strong> 格
-      </span>
+      <span className="tool-chip tool-chip-count"><strong>{state.brushCells.toLocaleString()}</strong> 格</span>
     </div>
   );
 }
 
-/** L panel: shape, axis, anchor and size, in one glanceable surface. */
 export function BrushSizePanel() {
-  const state = useEditor();
-  const brush = state.brush;
-  const limit = brushSizeLimit(brush.shape);
-  const single = brush.shape === 'single';
-  const presets = PRESETS[brush.shape];
-  const directional = brush.shape === 'line' || brush.shape === 'plane';
   const close = () => editor.setBrushSizePanelOpen(false);
-
-  const axisOptions: Array<{
-    axis: BrushAxis | null;
-    sign: BrushSign;
-    label: string;
-    hint: string;
-  }> = [
-    {
-      axis: null,
-      sign: 1,
-      label: '跟随法线',
-      hint: signedAxisLabel(state.brushAxis, state.brushSign),
-    },
-    ...BRUSH_DIRECTIONS
-      .filter((option): option is { axis: BrushAxis; sign: BrushSign } => option.axis !== null)
-      .map((option) => ({
-        axis: option.axis,
-        sign: option.sign,
-        label: signedAxisLabel(option.axis, option.sign),
-        hint: AXIS_HINTS[option.axis] + (option.sign < 0 ? ' · 反向' : ' · 正向'),
-      })),
-  ];
-  const activeAxis = brush.axis === null ? null : brush.axis;
-  const activeSign: BrushSign = brush.axisSign;
-  const isActiveDirection = (option: { axis: BrushAxis | null; sign: BrushSign }) =>
-    option.axis === activeAxis && (option.axis === null || option.sign === activeSign);
-
   return (
     <div className="panel-backdrop" onMouseDown={close}>
       <div className="panel brush-panel" onMouseDown={(event) => event.stopPropagation()}>
         <header className="panel-header">
-          <div>
-            <h2>建造工具 / BRUSH</h2>
-            <p className="mono">
-              {BRUSH_SHAPE_LABELS[brush.shape]} · {SHAPE_HINTS[brush.shape]}
-              {single ? ' · 固定 1 格' : ' · 上限 ' + limit + ' 格'}
-            </p>
-          </div>
-          <div className="panel-header-actions">
-            <button type="button" className="icon-button" onClick={close}>
-              ✕
-            </button>
-          </div>
+          <h2>建造工具 / TOOLS</h2>
+          <button type="button" className="icon-button" aria-label="关闭建造工具" onClick={close}>✕</button>
         </header>
-
-        <div className="brush-body">
-          <section className="brush-section">
-            <div className="brush-section-head">
-              <span className="brush-section-title">形状 SHAPE</span>
-              <span className="brush-section-note">B 切换</span>
-            </div>
-            <div className="brush-grid brush-grid-5">
-              {BRUSH_SHAPES.map((shape) => (
-                <button
-                  key={shape}
-                  type="button"
-                  className={'brush-option' + (brush.shape === shape ? ' is-active' : '')}
-                  onClick={() => editor.setBrushShape(shape)}
-                >
-                  <span className="brush-option-label">{BRUSH_SHAPE_LABELS[shape]}</span>
-                  <span className="brush-option-hint">{SHAPE_HINTS[shape]}</span>
-                </button>
-              ))}
-            </div>
-          </section>
-
-          {single ? (
-            <p className="brush-empty">
-              单点模式固定为 1 格。按 B 切换到长条 / 平面 / 球体 / 立方体后即可设置尺寸与锚点。
-            </p>
-          ) : (
-            <>
-              <section className="brush-section">
-                <div className="brush-section-head">
-                  <span className="brush-section-title">方向 AXIS</span>
-                  <span className="brush-section-note">
-                    R 切换 · {directional ? '延伸方向' : '边 / 面锚点朝向'}
-                  </span>
-                </div>
-                <div className="brush-grid brush-grid-axis">
-                  {axisOptions.map((option) => (
-                    <button
-                      key={option.axis === null ? 'normal' : option.sign + ':' + option.axis}
-                      type="button"
-                      className={
-                        'brush-option' + (isActiveDirection(option) ? ' is-active' : '')
-                      }
-                      onClick={() => editor.setBrushAxis(option.axis, option.sign)}
-                    >
-                      <span className="brush-option-label">{option.label}</span>
-                      <span className="brush-option-hint">{option.hint}</span>
-                    </button>
-                  ))}
-                </div>
-              </section>
-
-              <section className="brush-section">
-                <div className="brush-section-head">
-                  <span className="brush-section-title">锚点 ANCHOR</span>
-                  <span className="brush-section-note">C 切换</span>
-                </div>
-                <div className="brush-grid brush-grid-4">
-                  {BRUSH_ANCHORS.map((anchor) => (
-                    <button
-                      key={anchor}
-                      type="button"
-                      className={'brush-option' + (brush.anchor === anchor ? ' is-active' : '')}
-                      onClick={() => editor.setBrushAnchor(anchor)}
-                    >
-                      <span className="brush-option-label">{BRUSH_ANCHOR_LABELS[anchor]}</span>
-                      <span className="brush-option-hint">
-                        {anchor === 'center'
-                          ? '准星格居中'
-                          : anchor === 'corner'
-                            ? '准星格为最小角'
-                            : anchor === 'edge'
-                              ? '准星格在边中点'
-                              : '准星格在面中心'}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </section>
-
-              <section className="brush-section">
-                <div className="brush-section-head">
-                  <span className="brush-section-title">尺寸 SIZE</span>
-                  <span className="brush-section-note">
-                    {directional ? '长度' : '直径 / 边长'} · 1 - {limit}
-                  </span>
-                </div>
-                <div className="brush-size-row">
-                  <button
-                    type="button"
-                    className="icon-button"
-                    onClick={() => editor.setBrushSize(brush.size - 1)}
-                    disabled={brush.size <= 1}
-                  >
-                    −
-                  </button>
-                  <input
-                    className="brush-slider"
-                    type="range"
-                    min={1}
-                    max={limit}
-                    step={1}
-                    value={brush.size}
-                    onChange={(event) => editor.setBrushSize(Number(event.target.value))}
-                  />
-                  <button
-                    type="button"
-                    className="icon-button"
-                    onClick={() => editor.setBrushSize(brush.size + 1)}
-                    disabled={brush.size >= limit}
-                  >
-                    +
-                  </button>
-                  <span className="brush-size-value mono">{brush.size}</span>
-                </div>
-                <div className="brush-preset-row">
-                  {presets.map((value) => (
-                    <button
-                      key={value}
-                      type="button"
-                      className={'brush-preset' + (brush.size === value ? ' is-active' : '')}
-                      onClick={() => editor.setBrushSize(value)}
-                    >
-                      {value}
-                    </button>
-                  ))}
-                </div>
-              </section>
-            </>
-          )}
-        </div>
-
-        <footer className="brush-footer">
-          <span>
-            本次 <strong>{state.brushCells.toLocaleString()}</strong> 格
-          </span>
-          <span>右键放置 / 左键消除 · Ctrl+Z 撤销 · L 关闭</span>
-        </footer>
+        <BuildTools />
       </div>
     </div>
   );
 }
 
+export function BuildTools() {
+  const state = useEditor();
+  const { brush, curve, markers, markerTool } = state;
+  const limit = brushSizeLimit(brush.shape);
+  const single = brush.shape === 'single';
+  const directional = brush.shape === 'line' || brush.shape === 'plane';
 
+  return (
+    <div className="brush-body">
+      <section className="brush-section">
+        <div className="brush-section-head">
+          <h3 className="brush-section-title">建造工具</h3>
+        </div>
+        <div className="brush-grid brush-build-grid tool-choices">
+          {BRUSH_SHAPES.map((shape) => {
+            const active = !markerTool && !curve.enabled && brush.shape === shape;
+            return (
+              <button key={shape} type="button" className={`brush-option${active ? ' is-active' : ''}`}
+                aria-pressed={active} onClick={() => {
+                  editor.setMarkerTool(null);
+                  if (curve.enabled) editor.setCurvePlacement(false);
+                  editor.setBrushShape(shape);
+                }}>
+                <ToolDiagram kind={shape} />
+                <span className="brush-option-label">{BRUSH_SHAPE_LABELS[shape]}</span>
+              </button>
+            );
+          })}
+          <button type="button" className={`brush-option${!markerTool && curve.enabled ? ' is-active' : ''}`}
+            aria-pressed={!markerTool && curve.enabled} onClick={() => {
+              editor.setMarkerTool(null);
+              editor.setCurvePlacement(true);
+            }}>
+            <ToolDiagram kind="curve" />
+            <span className="brush-option-label">曲线</span>
+          </button>
+          {MARKER_TOOLS.map((tool) => (
+            <button key={tool} type="button" className={`brush-option${markerTool === tool ? ' is-active' : ''}`}
+              aria-pressed={markerTool === tool} onClick={() => {
+                if (curve.enabled) editor.setCurvePlacement(false);
+                editor.setMarkerTool(tool);
+              }}>
+              <ToolDiagram kind={tool} />
+              <span className="brush-option-label">{MARKER_TOOL_LABELS[tool]}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {markerTool ? null : curve.enabled ? <CurveParameters curve={curve} /> : single ? null : (
+        <>
+          <section className="brush-section">
+            <div className="brush-section-head">
+              <h3 className="brush-section-title">方向</h3>
+              <span className="brush-section-note">{directional ? '延伸方向' : '锚点朝向'}</span>
+            </div>
+            <div className="brush-grid brush-grid-axis">
+              {BRUSH_DIRECTIONS.map(({ axis, sign }) => {
+                const active = axis === brush.axis && (axis === null || sign === brush.axisSign);
+                return (
+                  <button key={axis === null ? 'normal' : `${axis}:${sign}`} type="button"
+                    className={`brush-option${active ? ' is-active' : ''}`} aria-pressed={active}
+                    onClick={() => editor.setBrushAxis(axis, sign)}>
+                    <span className="brush-option-label">{axis === null ? '跟随法线' : signedAxisLabel(axis, sign)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="brush-section">
+            <div className="brush-section-head"><h3 className="brush-section-title">锚点</h3></div>
+            <div className="brush-grid brush-grid-4">
+              {BRUSH_ANCHORS.map((anchor) => (
+                <button key={anchor} type="button" className={`brush-option${brush.anchor === anchor ? ' is-active' : ''}`}
+                  aria-pressed={brush.anchor === anchor} onClick={() => editor.setBrushAnchor(anchor)}>
+                  <span className="brush-option-label">{BRUSH_ANCHOR_LABELS[anchor]}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section className="brush-section">
+            <div className="brush-section-head">
+              <h3 className="brush-section-title">尺寸</h3>
+              <span className="brush-section-note">{directional ? '长度' : '直径 / 边长'} · 1–{limit} 格</span>
+            </div>
+            <NumberSlider label="笔刷尺寸" min={1} max={limit} value={brush.size} onChange={(value) => editor.setBrushSize(value)} />
+            <div className="brush-preset-row">
+              {PRESETS[brush.shape].map((value) => (
+                <button key={value} type="button" className={`brush-preset${brush.size === value ? ' is-active' : ''}`}
+                  aria-pressed={brush.size === value} onClick={() => editor.setBrushSize(value)}>{value}</button>
+              ))}
+            </div>
+          </section>
+        </>
+      )}
+      {!markerTool && !curve.enabled && <footer className="brush-footer">笔刷覆盖 <strong>{state.brushCells.toLocaleString()} 格</strong></footer>}
+      {(markerTool || markers.origin || markers.empties.length > 0) && (
+        <section className="brush-section">
+          <div className="brush-section-head">
+            <h3 className="brush-section-title">场景标记</h3>
+            <span className="brush-section-note">{markers.empties.length} 个空对象</span>
+          </div>
+          <div className="marker-origin-row">
+            <span>原点方块</span>
+            <code className="mono">{markers.origin?.join(', ') ?? '未放置'}</code>
+          </div>
+          {markers.empties.length > 0 && (
+            <ul className="marker-list" aria-label="空对象">
+              {markers.empties.map(({ name, cell }) => (
+                <li key={cell.join(',')}>
+                  <EmptyMarkerName key={name} name={name} cell={cell} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
+
+function EmptyMarkerName({ name, cell }: { name: string; cell: MarkerCell }) {
+  const [draft, setDraft] = useState(name);
+  const [rejected, setRejected] = useState(false);
+  const coordinates = cell.join(', ');
+  const next = normalizeEmptyMarkerName(draft);
+  const canRename = next !== '' && next !== name;
+  return (
+    <form className="marker-name-row" onSubmit={(event) => {
+      event.preventDefault();
+      if (canRename) setRejected(!editor.renameEmptyMarker(cell, next));
+    }}>
+      <code className="mono">{coordinates}</code>
+      <input type="text" aria-label={`空对象名称 (${coordinates})`} aria-invalid={rejected || undefined}
+        value={draft} onChange={(event) => { setDraft(event.target.value); setRejected(false); }} />
+      <button type="submit" className="small-button" disabled={!canRename}>改名</button>
+      {rejected && <span className="marker-name-error" role="status">名称无效或已被使用</span>}
+    </form>
+  );
+}
+
+function CurveParameters({ curve }: { curve: ReturnType<typeof useEditor>['curve'] }) {
+  return (
+    <>
+      <section className="brush-section">
+        <div className="brush-section-head"><h3 className="brush-section-title">曲线类型</h3></div>
+        <div className="brush-grid brush-curve-grid tool-choices">
+          {CURVE_MODES.map((mode) => (
+            <button key={mode} type="button" className={`brush-option${curve.mode === mode ? ' is-active' : ''}`}
+              aria-pressed={curve.mode === mode} onClick={() => editor.setCurveMode(mode)}>
+              <ToolDiagram kind={mode} />
+              <span className="brush-option-label">{CURVE_LABELS[mode]}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+      <section className="brush-section">
+        <div className="brush-section-head">
+          <h3 className="brush-section-title">曲线半径</h3>
+          <span className="brush-section-note">0–{CURVE_MAX_RADIUS} 格</span>
+        </div>
+        <NumberSlider label="曲线半径" min={0} max={CURVE_MAX_RADIUS} value={curve.radius} onChange={(value) => editor.setCurveRadius(value)} />
+      </section>
+      <section className="brush-section">
+        <div className="brush-section-head">
+          <h3 className="brush-section-title">控制点</h3>
+          <output className="brush-section-note">{curve.points.length} / {CURVE_MAX_POINTS}</output>
+        </div>
+        <div className="curve-actions">
+          <button type="button" className="small-button" disabled={!curve.points.length} onClick={() => editor.removeLastCurvePoint()}>撤销末点</button>
+          <button type="button" className="small-button" disabled={!curve.points.length} onClick={() => editor.cancelCurvePlacement()}>清空控制点</button>
+          <button type="button" className="small-button accent" disabled={!curve.points.length} onClick={() => editor.confirmCurvePlacement()}>放置（Y）</button>
+          <button type="button" className="small-button" disabled={!curve.points.length} onClick={() => editor.confirmCurveRemoval()}>消除（N）</button>
+        </div>
+      </section>
+    </>
+  );
+}
+
+function NumberSlider({ label, min, max, value, onChange }: {
+  label: string;
+  min: number;
+  max: number;
+  value: number;
+  onChange(value: number): void;
+}) {
+  return (
+    <div className="brush-size-row">
+      <button type="button" className="icon-button" aria-label={`减小${label}`} disabled={value <= min} onClick={() => onChange(value - 1)}>−</button>
+      <input className="brush-slider" aria-label={label} type="range" min={min} max={max} step={1} value={value}
+        onChange={(event) => onChange(Number(event.target.value))} />
+      <button type="button" className="icon-button" aria-label={`增大${label}`} disabled={value >= max} onClick={() => onChange(value + 1)}>+</button>
+      <output className="brush-size-value mono">{value}</output>
+    </div>
+  );
+}

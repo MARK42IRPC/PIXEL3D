@@ -47,7 +47,10 @@ export class RaytraceOverlay {
   private samples = new Float32Array(0);
   private sampleCount = 0;
   private frame = 0;
-  private targetSamples = 96;
+  private targetSamples = 16;
+  private presented = false;
+  private disposed = false;
+  private gpuPending = false;
   private active = false;
   private dirty = true;
   private lastKey = '';
@@ -108,8 +111,8 @@ export class RaytraceOverlay {
 
   setActive(active: boolean): void {
     this.active = active;
-    this.canvas.style.display = active && this.backend !== 'gpu' ? 'block' : 'none';
-    this.gpuCanvas.style.display = active && this.backend === 'gpu' ? 'block' : 'none';
+    this.presented = false;
+    this.syncVisibility();
     if (!active) {
       this.backend = 'starting';
       this.gpuFailure = null;
@@ -153,14 +156,35 @@ export class RaytraceOverlay {
     return this.backend;
   }
 
+  get hasPresentedFrame(): boolean {
+    return this.active && this.presented;
+  }
+
   setScale(scale: number): void {
-    this.scale = scale;
-    this.resize(this.width, this.height);
+    this.setQuality({ scale });
+  }
+
+  setQuality({ scale, samples }: { scale?: number; samples?: number }): void {
+    if (samples !== undefined && Number.isFinite(samples)) {
+      this.targetSamples = Math.max(1, Math.min(96, Math.round(samples)));
+    }
+    if (scale !== undefined && Number.isFinite(scale)) {
+      this.scale = Math.max(0.25, Math.min(1, scale));
+      this.resize(this.width, this.height);
+    }
     this.reset();
     if (this.active) this.start();
   }
 
+  private syncVisibility(): void {
+    const visible = this.active && this.presented;
+    this.canvas.style.display = visible && this.backend === 'cpu' ? 'block' : 'none';
+    this.gpuCanvas.style.display = visible && this.backend === 'gpu' ? 'block' : 'none';
+  }
+
   dispose(): void {
+    this.disposed = true;
+    this.active = false;
     cancelAnimationFrame(this.raf);
     this.gpu?.dispose();
     this.gpu = null;
@@ -196,25 +220,27 @@ export class RaytraceOverlay {
   }
 
   private resize(width: number, height: number): void {
-    const scale = this.backend === 'gpu' ? 1 : this.scale;
-    const renderWidth = Math.max(80, Math.round(width * scale));
-    const renderHeight = Math.max(60, Math.round(height * scale));
-    this.canvas.width = renderWidth;
-    this.canvas.height = renderHeight;
-    this.gpuCanvas.width = renderWidth;
-    this.gpuCanvas.height = renderHeight;
-    this.samples = new Float32Array(renderWidth * renderHeight * 3);
+    const cpuScale = Math.min(this.scale, 0.2, 240 / Math.max(width, height));
+    this.canvas.width = Math.max(1, Math.round(width * cpuScale));
+    this.canvas.height = Math.max(1, Math.round(height * cpuScale));
+    this.gpuCanvas.width = Math.max(1, Math.round(width * this.scale));
+    this.gpuCanvas.height = Math.max(1, Math.round(height * this.scale));
+    this.gpu?.setSize(this.gpuCanvas.width, this.gpuCanvas.height);
+    this.samples = new Float32Array(this.canvas.width * this.canvas.height * 3);
     this.sampleCount = 0;
     this.dirty = true;
+    this.presented = false;
+    this.syncVisibility();
   }
 
   private reset(): void {
+    this.presented = this.backend === 'gpu' && this.presented;
+    this.syncVisibility();
     this.samples.fill(0);
     this.sampleCount = 0;
     this.frame = 0;
     this.dirty = true;
     this.gpuSample = 0;
-    this.gpu?.reset();
   }
 
   private start(): void {
@@ -246,6 +272,10 @@ export class RaytraceOverlay {
       if (this.active) this.start();
     })
       .then((gpu) => {
+        if (this.disposed || !this.active) {
+          gpu?.dispose();
+          return null;
+        }
         if (!gpu) {
           this.gpuFailure = 'WebGPU 无适配器';
           this.backend = 'cpu';
@@ -357,7 +387,7 @@ export class RaytraceOverlay {
       return;
     }
 
-    const budgetMs = 22;
+    const budgetMs = 5;
     const width = this.canvas.width;
     const height = this.canvas.height;
     const scene = this.scene;
@@ -406,7 +436,6 @@ export class RaytraceOverlay {
     if (key !== this.lastCameraKey) {
       this.lastCameraKey = key;
       this.gpuSample = 0;
-      this.gpu.reset();
     }
     if (this.gpuSample >= this.targetSamples) {
       this.raf = 0;
@@ -419,8 +448,23 @@ export class RaytraceOverlay {
       });
       return;
     }
-    this.gpu.renderSample(camera, this.gpuSample);
+    if (this.gpuPending) {
+      this.raf = requestAnimationFrame(this.tick);
+      return;
+    }
+    const gpu = this.gpu;
+    const work = gpu.renderSample(camera, this.gpuSample);
+    if (!work) {
+      this.raf = 0;
+      return;
+    }
+    this.gpuPending = true;
+    void work.catch(() => {}).finally(() => {
+      if (this.gpu === gpu) this.gpuPending = false;
+    });
     this.gpuSample += 1;
+    this.presented = true;
+    this.syncVisibility();
     this.onStatus?.({
       samples: this.gpuSample,
       target: this.targetSamples,
@@ -448,6 +492,8 @@ export class RaytraceOverlay {
       image.data[i * 4 + 3] = 255;
     }
     this.context.putImageData(image, 0, 0);
+    this.presented = true;
+    this.syncVisibility();
     this.dirty = false;
   }
 

@@ -1,4 +1,10 @@
+import type { SceneMarkers } from './markers';
 import type { VoxelWorld } from './voxelWorld';
+
+interface HistoryStep {
+  voxels?: VoxelChange[];
+  markers?: { before: SceneMarkers; after: SceneMarkers };
+}
 
 export interface VoxelChange {
   x: number;
@@ -12,7 +18,7 @@ export interface VoxelChange {
 export const HISTORY_LIMIT = 128;
 
 export class History {
-  private stack: VoxelChange[][] = [];
+  private stack: HistoryStep[] = [];
   private cursor = 0;
   private limit: number;
 
@@ -25,32 +31,42 @@ export class History {
     // Each push merges the oversized stamp into one step, so a single brush
     // stroke always undoes as a whole no matter how many cells it touched.
     const merged = mergeChanges(changes);
-    if (merged.length === 0) return;
+    if (merged.length) this.pushStep({ voxels: merged });
+  }
+
+  pushMarkers(before: SceneMarkers, after: SceneMarkers): void {
+    if (before !== after) this.pushStep({ markers: { before, after } });
+  }
+
+  private pushStep(step: HistoryStep): void {
     this.stack.length = this.cursor;
-    this.stack.push(merged);
+    this.stack.push(step);
     if (this.stack.length > this.limit) {
       this.stack.shift();
     }
     this.cursor = this.stack.length;
   }
 
-  undo(world: VoxelWorld): boolean {
-    if (this.cursor === 0) return false;
-    this.cursor -= 1;
-    const changes = this.stack[this.cursor];
+  undo(world: VoxelWorld, setMarkers?: (markers: SceneMarkers) => void): boolean {
+    const step = this.stack[this.cursor - 1];
+    if (!step || (step.markers && !setMarkers)) return false;
+    const changes = step.voxels ?? [];
     for (let i = changes.length - 1; i >= 0; i--) {
       const change = changes[i];
       world.set(change.x, change.y, change.z, change.before);
     }
+    if (step.markers) setMarkers?.(step.markers.before);
+    this.cursor -= 1;
     return true;
   }
 
-  redo(world: VoxelWorld): boolean {
-    if (this.cursor >= this.stack.length) return false;
-    const changes = this.stack[this.cursor];
-    for (const change of changes) {
+  redo(world: VoxelWorld, setMarkers?: (markers: SceneMarkers) => void): boolean {
+    const step = this.stack[this.cursor];
+    if (!step || (step.markers && !setMarkers)) return false;
+    for (const change of step.voxels ?? []) {
       world.set(change.x, change.y, change.z, change.after);
     }
+    if (step.markers) setMarkers?.(step.markers.after);
     this.cursor += 1;
     return true;
   }
@@ -64,11 +80,11 @@ export class History {
   }
 
   get nextUndoChanges(): readonly VoxelChange[] | undefined {
-    return this.stack[this.cursor - 1];
+    return this.stack[this.cursor - 1]?.voxels;
   }
 
   get nextRedoChanges(): readonly VoxelChange[] | undefined {
-    return this.stack[this.cursor];
+    return this.stack[this.cursor]?.voxels;
   }
 
   get depth(): number {

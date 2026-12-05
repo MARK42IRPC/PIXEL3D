@@ -25,6 +25,10 @@ describe('headless operation boundary', () => {
     { op: 'bloom', params: { x: 1, z: 2, tilt: 1 } }, { op: 'flowers', params: { box: [0, 0, 0, 1, 1, 1], surface: 'fake' } },
     { op: 'landscape', params: { pond: { cx: 0, cz: 0, radius: 2, watt: 5 } } },
     { op: 'line', from: [-1000000, 0, 0], to: [1000000, 0, 0], radius: 1, mat: 'stone' },
+    { op: 'setOrigin', cell: [1.5, 0, 0] }, { op: 'clearOrigin', cell: [0, 0, 0] },
+    { op: 'placeEmpty', cell: [1, 0, 0], forward: [1, 1, 0] },
+    { op: 'placeEmpty', cell: [1, 0, 0], rotation: [0, Infinity, 0] },
+    { op: 'editEmpty', cell: [1, 0, 0] }, { op: 'editEmpty', cell: [1, 0, 0], rotation: [0, 90] },
   ])('rejects invalid op %j before any writes', (invalid) => {
     const b = nature();
     const batch = executeBatch(b, [cell, invalid]);
@@ -149,6 +153,42 @@ describe('terrain and scene persistence', () => {
     expect(b.nameAt(-4, 12, 36)).toBe('water_deep');
     expect(b.idAt(-4, 7, 36)).toBe(0);
     expect(b.idAt(6, 12, 6)).toBe(0);
+  });
+
+  it('serializes marker edits and rolls back marker and voxel changes together', () => {
+    const b = nature();
+    expect(toProjectFile(b)).not.toHaveProperty('markers');
+    const origin = [0, -1, 0];
+    const empty = [2, 0, 0];
+    const before = { origin, empties: [{ name: 'Socket', cell: empty, forward: [1, 0, 0], rotation: [12.5, 0, -90] }] };
+    expect(executeBatch(b, [
+      cell,
+      { op: 'setOrigin', cell: origin },
+      { op: 'placeEmpty', cell: empty, forward: [1, 0, 0] },
+      { op: 'editEmpty', cell: empty, name: ' Socket ', rotation: [12.5, 0, -90] },
+    ]).ok).toBe(true);
+    expect(parseProject(toProjectFile(b)).markers).toEqual(before);
+    expect(executeBatch(b, [{ op: 'setOrigin', cell: empty }])).toMatchObject({ ok: false, errorIndex: 0 });
+    expect(executeBatch(b, [{ op: 'placeEmpty', cell: [0, 0, 0] }])).toMatchObject({ ok: false, errorIndex: 0 });
+    expect(executeBatch(b, [{ op: 'placeEmpty', cell: [1, 0, 0], name: 'Socket' }])).toMatchObject({ ok: false, errorIndex: 0 });
+    const imported = readProject(toProjectFile(b));
+    const loaded = new VoxelBuilder(imported.world);
+    loaded.importMaterials(imported.materialSeeds);
+    expect(executeBatch(loaded, [
+      { op: 'editEmpty', cell: empty, name: 'Changed' },
+      { op: 'clearOrigin' },
+      { op: 'move', box: [0, 0, 0, 0, 0, 0], offset: empty, protect: false },
+    ])).toMatchObject({ ok: false, errorIndex: 2, stats: { placed: 0, removed: 0 } });
+    expect(loaded.nameAt(0, 0, 0)).toBe('stone');
+    expect(loaded.idAt(2, 0, 0)).toBe(0);
+    expect(toProjectFile(loaded).markers).toEqual(before);
+    expect(imported.markers).toEqual(before);
+    expect(executeBatch(loaded, [
+      { op: 'removeEmpty', cell: empty }, { op: 'clearOrigin' },
+      { op: 'move', box: [0, 0, 0, 0, 0, 0], offset: empty },
+    ]).ok).toBe(true);
+    expect(loaded.nameAt(2, 0, 0)).toBe('stone');
+    expect(toProjectFile(loaded).markers).toEqual({ origin: null, empties: [] });
   });
 
   it('roundtrips editor IDs, settings and selected hotbar, and stays editable by Chinese material name', () => {

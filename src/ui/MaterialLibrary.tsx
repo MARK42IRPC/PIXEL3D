@@ -5,6 +5,7 @@ import {
   type MaterialRandomization,
 } from '../core/materials';
 import { editor } from '../editor/Editor';
+import { Hotbar, MATERIAL_DRAG_TYPE } from './Hotbar';
 import { useEditor } from './useEditor';
 
 const RANDOM_FIELDS: Array<{
@@ -22,12 +23,6 @@ const RANDOM_FIELDS: Array<{
 ];
 
 export function MaterialLibrary() {
-  const state = useEditor();
-  const [selectedId, setSelectedId] = useState(state.activeMaterial.id);
-  const selected =
-    state.materials.find((material) => material.id === selectedId) ?? state.activeMaterial;
-  const usageById = state.materialCounts;
-
   return (
     <div className="panel-backdrop" onMouseDown={() => editor.setInventoryOpen(false)}>
       <div className="panel material-panel" onMouseDown={(event) => event.stopPropagation()}>
@@ -46,7 +41,21 @@ export function MaterialLibrary() {
           </button>
         </header>
 
-        <div className="panel-body material-workspace">
+        <MaterialsPage />
+      </div>
+    </div>
+  );
+}
+
+export function MaterialsPage() {
+  const state = useEditor();
+  const [selectedId, setSelectedId] = useState(state.activeMaterial.id);
+  const selected = state.materials.find((material) => material.id === selectedId) ?? state.activeMaterial;
+  const usageById = state.materialCounts;
+
+  return (
+    <div className="menu-materials">
+      <div className="panel-body material-workspace">
           <aside className="material-list">
             <div className="section-title">
               <span>材质列表 · {state.materials.length}</span>
@@ -57,47 +66,36 @@ export function MaterialLibrary() {
                 + 新建材质
               </button>
             </div>
-            <ul>
-              {state.materials.map((material) => {
-                const randomCount = RANDOM_FIELDS.filter(
-                  (field) => material.randomization[field.key] > 0,
-                ).length;
-                return (
-                  <li key={material.id}>
-                    <button
-                      type="button"
-                      className={`material-row${material.id === selected.id ? ' selected' : ''}`}
-                      onClick={() => setSelectedId(material.id)}
-                    >
-                      <span
-                        className="material-swatch"
-                        style={{
-                          background: material.baseColor,
-                          boxShadow: material.emissiveIntensity > 0
-                            ? `0 0 14px ${material.emissive}`
-                            : undefined,
-                        }}
-                      />
-                      <span className="material-meta">
-                        <span className="material-name">{material.name}</span>
-                        <span className="material-sub mono">
-                          #{material.id} · {usageById.get(material.id) ?? 0} 块
-                        </span>
-                      </span>
-                      <span className="material-tags">
-                        {material.metallic >= 0.5 && <span className="tag">金属</span>}
-                        {material.emissiveIntensity > 0 && <span className="tag glow">发光</span>}
-                        {randomCount > 0 && <span className="tag random">随机 {randomCount}</span>}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
+            <ul className="menu-material-grid">
+              {state.materials.map((material) => (
+                <li key={material.id}>
+                  <button
+                    type="button"
+                    className={`material-tile${material.id === selected.id ? ' selected' : ''}`}
+                    aria-pressed={material.id === selected.id}
+                    title={material.name}
+                    draggable
+                    onDragStart={(event) => {
+                      event.dataTransfer.setData(MATERIAL_DRAG_TYPE, String(material.id));
+                      event.dataTransfer.effectAllowed = 'copy';
+                      setSelectedId(material.id);
+                    }}
+                    onClick={() => setSelectedId(material.id)}
+                  >
+                    <span className="material-tile-swatch" style={{ color: material.baseColor }} aria-hidden="true">
+                      <svg viewBox="0 0 40 40">
+                        <path fill="currentColor" d="M20 4 34 12v16l-14 8-14-8V12z" />
+                        <path fill="white" fillOpacity=".25" d="m20 4 14 8-14 8-14-8z" />
+                        <path fill="black" fillOpacity=".26" d="M34 12v16l-14 8V20z" />
+                        {material.emissiveIntensity > 0 && <circle fill={material.emissive} stroke="white" cx="33" cy="8" r="4" />}
+                      </svg>
+                    </span>
+                    <span className="material-name">{material.name}</span>
+                    <span className="material-sub mono">{usageById.get(material.id) ?? 0} 块</span>
+                  </button>
+                </li>
+              ))}
             </ul>
-            <div className="material-list-note">
-              <span className="mono">TIP</span>
-              <span>滑杆 0% 时完全不随机；100% 时该属性在整个可用范围内随机。</span>
-            </div>
           </aside>
 
           <MaterialEditor
@@ -105,7 +103,10 @@ export function MaterialLibrary() {
             material={selected}
             usage={usageById.get(selected.id) ?? 0}
           />
-        </div>
+      </div>
+      <div className="menu-material-dock">
+        <span className="menu-dock-title">快捷栏</span>
+        <Hotbar bindMaterialId={selected.id} />
       </div>
     </div>
   );
@@ -118,7 +119,6 @@ interface MaterialEditorProps {
 
 function MaterialEditor({ material, usage }: MaterialEditorProps) {
   const state = useEditor();
-  const slots = Array.from({ length: 9 }, (_, index) => index);
   const randomization = material.randomization ?? { ...DEFAULT_RANDOMIZATION };
   const randomCount = RANDOM_FIELDS.filter((field) => randomization[field.key] > 0).length;
 
@@ -245,27 +245,7 @@ function MaterialEditor({ material, usage }: MaterialEditorProps) {
       </section>
 
       <section className="editor-section binding-section">
-        <div className="section-title">
-          <span>快捷栏绑定</span>
-          <span className="mono">1–9</span>
-        </div>
-        <div className="bind-row">
-          {slots.map((slot) => {
-            const bound = state.hotbar.slots[slot];
-            const isActive = state.hotbar.active === slot;
-            return (
-              <button
-                key={slot}
-                type="button"
-                className={`bind-slot${isActive ? ' active' : ''}${bound === material.id ? ' current' : ''}`}
-                onClick={() => editor.bindSlot(slot, material.id)}
-                title={`绑定到槽位 ${slot + 1}`}
-              >
-                {slot + 1}
-              </button>
-            );
-          })}
-        </div>
+        <div className="section-title">材质操作</div>
         <div className="editor-actions">
           <button type="button" className="small-button" onClick={() => editor.copyMaterial(material.id)}>
             复制材质

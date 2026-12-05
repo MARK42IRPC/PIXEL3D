@@ -1,5 +1,7 @@
 import type { ProjectData } from '../serialize';
 import { meshWorld } from '../mesher';
+import { getExportOrigin } from '../markers';
+import { assertMarkerExportIsland } from './splitIslands';
 
 export interface StlOptions {
   mmPerVoxel?: number;
@@ -13,9 +15,11 @@ export interface StlStats {
 
 /**
  * Binary STL in millimetres. Converts Y-up voxel space to Z-up print space,
- * centres X/Y and rests the model on Z=0. Only exposed faces are written.
+ * uses the custom origin if set, otherwise centres X/Y and rests on Z=0.
+ * Only exposed faces are written.
  */
 export function exportStl(project: ProjectData, options: StlOptions = {}): { buffer: ArrayBuffer; stats: StlStats } {
+  assertMarkerExportIsland(project);
   const scale = options.mmPerVoxel ?? project.settings.voxelSizeMm;
   if (!(scale > 0)) throw new Error('毫米每体素必须大于 0');
   const mesh = meshWorld(project.world, { local: false, ao: false });
@@ -28,10 +32,16 @@ export function exportStl(project: ProjectData, options: StlOptions = {}): { buf
     : { min: [0, 0, 0] as [number, number, number], max: [0, 0, 0] as [number, number, number] };
 
   // Print space is Z-up: out(x, y, z) = (x, -z, y).
-  // bounds are voxel-cell indices; geometry spans from min to max + 1.
-  const centerX = options.center === false ? 0 : ((bounds.min[0] + bounds.max[0] + 1) / 2) * scale;
-  const centerDepth = options.center === false ? 0 : ((bounds.min[2] + bounds.max[2] + 1) / 2) * scale;
-  const baseHeight = bounds.min[1] * scale;
+  const [originX, originY, originZ] = project.markers?.origin
+    ? getExportOrigin(project.markers)
+    : [
+      options.center === false ? 0 : (bounds.min[0] + bounds.max[0] + 1) / 2,
+      bounds.min[1],
+      options.center === false ? 0 : (bounds.min[2] + bounds.max[2] + 1) / 2,
+    ];
+  const centerX = originX * scale;
+  const centerDepth = originZ * scale;
+  const baseHeight = originY * scale;
 
   const buffer = new ArrayBuffer(84 + triangleCount * 50);
   const view = new DataView(buffer);

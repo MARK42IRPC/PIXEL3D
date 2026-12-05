@@ -1,4 +1,6 @@
+import type { EmptyMarker } from '../markers';
 import type { ProjectData } from '../serialize';
+import { CHUNK_SIZE } from '../constants';
 import { VoxelWorld, type VoxelBounds } from '../voxelWorld';
 
 export interface SplitPart {
@@ -12,6 +14,33 @@ export interface SplitPart {
   bounds: VoxelBounds;
   /** Isolated project preserving world coordinates, materials, hotbar, and settings. */
   project: ProjectData;
+}
+
+export function assertMarkerExportIsland({ world, markers }: Pick<ProjectData, 'world' | 'markers'>): void {
+  if (!markers?.origin && !markers?.empties.length) return;
+  const chunk = world.chunks.values().next().value;
+  const first = chunk?.material.findIndex((material) => material !== 0) ?? -1;
+  if (!chunk || first < 0) throw new Error('存在场景标记时，导出要求恰好一个六面连通的体素孤岛（当前没有体素）');
+  const side = CHUNK_SIZE;
+  const seed: [number, number, number] = [
+    chunk.cx * side + first % side,
+    chunk.cy * side + Math.floor(first / side) % side,
+    chunk.cz * side + Math.floor(first / (side * side)),
+  ];
+  const visited = new Set([seed.join(',')]);
+  const pending = [seed];
+  while (pending.length) {
+    const [x, y, z] = pending.pop()!;
+    for (const [dx, dy, dz] of NEIGHBORS) {
+      const nx = x + dx, ny = y + dy, nz = z + dz;
+      if (!world.get(nx, ny, nz)) continue;
+      const key = `${nx},${ny},${nz}`;
+      if (visited.has(key)) continue;
+      visited.add(key);
+      pending.push([nx, ny, nz]);
+    }
+  }
+  if (visited.size !== world.voxelCount) throw new Error('存在场景标记时，导出要求恰好一个六面连通的体素孤岛（当前有多个孤岛）');
 }
 
 const NEIGHBORS: ReadonlyArray<readonly [number, number, number]> = [
@@ -32,7 +61,9 @@ const NEIGHBORS: ReadonlyArray<readonly [number, number, number]> = [
  * lightmap.
  *
  * Ordering is deterministic: larger islands come first, with ties broken by
- * minimum world coordinate (minY, minX, minZ).
+ * bounds minimum (minY, minX, minZ), then by the first occupied cell in that
+ * coordinate order. All parts share the origin; an empty belongs to the part
+ * with the nearest voxel center, with ties going to the first part.
  */
 export function splitProjectByIslands(project: ProjectData): SplitPart[] {
   const xs: number[] = [];
@@ -61,8 +92,10 @@ export function splitProjectByIslands(project: ProjectData): SplitPart[] {
   interface RawIsland {
     indices: number[];
     bounds: VoxelBounds;
+    firstCell: number;
   }
   const raw: RawIsland[] = [];
+  const compareCells = (a: number, b: number) => ys[a] - ys[b] || xs[a] - xs[b] || zs[a] - zs[b];
 
   for (let start = 0; start < total; start++) {
     if (visited[start]) continue;
@@ -71,12 +104,14 @@ export function splitProjectByIslands(project: ProjectData): SplitPart[] {
     queue.push(start);
     let head = 0;
     const indices: number[] = [];
+    let firstCell = start;
     let minX = xs[start], minY = ys[start], minZ = zs[start];
     let maxX = xs[start], maxY = ys[start], maxZ = zs[start];
 
     while (head < queue.length) {
       const current = queue[head++];
       indices.push(current);
+      if (compareCells(current, firstCell) < 0) firstCell = current;
       const cx = xs[current];
       const cy = ys[current];
       const cz = zs[current];
@@ -97,6 +132,7 @@ export function splitProjectByIslands(project: ProjectData): SplitPart[] {
 
     raw.push({
       indices,
+      firstCell,
       bounds: { min: [minX, minY, minZ], max: [maxX, maxY, maxZ] },
     });
   }
@@ -106,8 +142,37 @@ export function splitProjectByIslands(project: ProjectData): SplitPart[] {
       b.indices.length - a.indices.length ||
       a.bounds.min[1] - b.bounds.min[1] ||
       a.bounds.min[0] - b.bounds.min[0] ||
-      a.bounds.min[2] - b.bounds.min[2],
+      a.bounds.min[2] - b.bounds.min[2] ||
+      compareCells(a.firstCell, b.firstCell),
   );
+
+  const markers = project.markers;
+  const emptiesByIsland = new Map<number, EmptyMarker[]>();
+  for (const marker of markers?.empties ?? []) {
+    const [x, y, z] = marker.cell;
+    let closestIsland = 0;
+    let bestDistance = Infinity;
+    // Voxel and marker centers have the same half-cell offset, which cancels.
+    for (let i = 0; raw.length > 1 && i < raw.length && bestDistance > 0; i++) {
+      const { bounds: { min, max }, indices } = raw[i];
+      const dx = Math.max(min[0] - x, 0, x - max[0]);
+      const dy = Math.max(min[1] - y, 0, y - max[1]);
+      const dz = Math.max(min[2] - z, 0, z - max[2]);
+      if (dx * dx + dy * dy + dz * dz >= bestDistance) continue;
+      for (const idx of indices) {
+        const dx = xs[idx] - x, dy = ys[idx] - y, dz = zs[idx] - z;
+        const distance = dx * dx + dy * dy + dz * dz;
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          closestIsland = i;
+          if (distance === 0) break;
+        }
+      }
+    }
+    const empties = emptiesByIsland.get(closestIsland);
+    if (empties) empties.push(marker);
+    else emptiesByIsland.set(closestIsland, [marker]);
+  }
 
   const digits = Math.max(2, String(raw.length).length);
   return raw.map((island, i) => {
@@ -128,6 +193,7 @@ export function splitProjectByIslands(project: ProjectData): SplitPart[] {
         materials: project.materials,
         hotbar: project.hotbar,
         world,
+        ...(markers && { markers: { origin: markers.origin, empties: emptiesByIsland.get(i) ?? [] } }),
       },
     };
   });

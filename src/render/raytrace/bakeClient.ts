@@ -1,6 +1,7 @@
 import { serializeProject, type ProjectData } from '../../core/serialize';
 import type { BakeOptions, BakeProgress, BakeReport } from './bake';
 import type { TextureCompression } from '../../core/export/textureEncoding';
+import { assertMarkerExportIsland } from '../../core/export/splitIslands';
 
 export interface BakeExportOptions extends BakeOptions { textureCompression?: TextureCompression }
 
@@ -14,6 +15,8 @@ export class BakeExportError extends Error {
 export function exportBakedGlbAsync(project: ProjectData, name: string, options: BakeExportOptions,
   onProgress?: (progress: BakeProgress) => void, signal?: AbortSignal): Promise<BakeExportResult> {
   if (signal?.aborted) return Promise.reject(new DOMException('烘焙已取消', 'AbortError'));
+  try { assertMarkerExportIsland(project); }
+  catch (error) { return Promise.reject(error); }
   // Serialization copies chunks/materials before control returns to the UI.
   const snapshot = serializeProject(project);
   return new Promise((resolve, reject) => {

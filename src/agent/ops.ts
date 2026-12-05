@@ -2,6 +2,7 @@ import { CHUNK_SIZE, chunkCoord, localCoord, voxelIndex } from '../core/constant
 import { boxFrom, normalizeBox, unionBox, type Box3, type Vec3 } from './geometry';
 import { validateOp, MAX_BATCH_WORK, MAX_OPS } from './recipes/opSchema';
 import type { VoxelBuilder } from './builder';
+import { applyMarkerOp, type MarkerOp } from './markers';
 import { buildLandscape, type LandscapeParams, type LandscapeResult } from './recipes/landscape';
 import {
   buildPond, buildTree, buildLotusBloom, buildLotusPad, buildRock, buildReeds,
@@ -45,7 +46,8 @@ export type Op = { capture?: boolean; captureLabel?: string } & (
   | { op: 'bush'; params: BushParams }
   | { op: 'flowers'; params: FlowerPatchParams }
   | { op: 'mushroom'; params: MushroomParams }
-  | { op: 'path'; params: PathParams });
+  | { op: 'path'; params: PathParams }
+  | MarkerOp);
 
 export type OpMode = 'replace' | 'fill';
 
@@ -147,6 +149,11 @@ function runOp(builder: VoxelBuilder, op: Op, terrain: TerrainState | null, save
   let terrainOut: OpResult['terrain'];
 
   switch (op.op) {
+    case 'setOrigin': case 'clearOrigin': case 'placeEmpty': case 'editEmpty': case 'removeEmpty': {
+      applyMarkerOp(builder.world, op);
+      result = { placed: 0, removed: 0, box: null };
+      break;
+    }
     case 'box': {
       const r = builder.box(op.a, op.b, op.mat, { hollow: op.hollow, mode: op.mode ?? 'replace', protect: op.protect ?? true });
       result = { placed: r.region.placed, removed: r.region.removed, box: r.region.box };
@@ -530,6 +537,11 @@ export const OP_CATALOG: ReadonlyArray<{ op: string; what: string; args: string 
   { op: 'repaint', what: '仅给盒内已有体素换材质，可指定原材质', args: 'box,mat[,from,protect]' },
   { op: 'copy', what: '复制/线性阵列盒内非空体素', args: 'box,offset[,count,protect]' },
   { op: 'move', what: '移动盒内非空体素，支持源目标重叠', args: 'box,offset[,protect]' },
+  { op: 'setOrigin', what: '设置或移动场景原点标记', args: 'cell' },
+  { op: 'clearOrigin', what: '清除场景原点标记', args: '' },
+  { op: 'placeEmpty', what: '放置空物体标记（rotation 为局部 XYZ 角度）', args: 'cell[,name,forward,rotation]' },
+  { op: 'editEmpty', what: '按坐标修改空物体名称和/或局部 XYZ 角度', args: 'cell[,name,rotation]' },
+  { op: 'removeEmpty', what: '按坐标移除空物体标记', args: 'cell' },
   { op: 'landscape', what: '地形：草坡/湖底/岸线/水/小径/(圆角)，仅填空格', args: '[origin,clip,params{size,base,seed,pond,streams,paths,mesas,plinth}]' },
   { op: 'pond', what: '重铺同批地形的水柱和池底', args: '[params{depth,refill,seed}]' },
   { op: 'tree', what: '程序化大树（干/枝/根/叶团）', args: 'params{x,z,y?,height,crown,airiness,splitAt,lean,primaries,trunkRadius,seed}' },

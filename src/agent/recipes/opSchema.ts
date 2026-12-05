@@ -1,3 +1,4 @@
+import { isMarkerCell, isMarkerRotation } from '../../core/markers';
 import { boxFrom, boxVolume, normalizeBox } from '../geometry';
 import type { Op } from '../ops';
 
@@ -42,6 +43,16 @@ function object(value: unknown, path: string, required: Fields, optional: Fields
 }
 const obj = (required: Fields, optional?: Fields): Check => (value, path) => object(value, path, required, optional);
 const xyz = list(coord, 3);
+const markerCell: Check = (value, path) => {
+  if (!isMarkerCell(value)) fail(path, '需要 3 个安全整数坐标');
+};
+const forward: Check = (value, path) => {
+  if (!isMarkerCell(value) || value.reduce((sum, axis) => sum + Math.abs(axis), 0) !== 1) fail(path, '需要带符号的单位坐标轴');
+};
+const rotation: Check = (value, path) => {
+  if (!isMarkerRotation(value)) fail(path, '需要 3 个有限的 XYZ 角度（度）');
+};
+const markerProps = { name: text(64), rotation };
 const xz = list(coord, 2);
 const box = list(coord, 6);
 const local = list(int(-256, 512), 2);
@@ -72,6 +83,9 @@ const schemas: Record<Op['op'], [Fields, Fields?]> = {
   mirror: [{ box, axis: choice('x', 'z') }, protect],
   repaint: [{ box, mat }, { ...protect, from: mat }],
   copy: [{ box, offset: xyz }, { ...protect, count: int(1, 64) }], move: [{ box, offset: xyz }, protect],
+  setOrigin: [{ cell: markerCell }], clearOrigin: [{}],
+  placeEmpty: [{ cell: markerCell }, { ...markerProps, forward }],
+  editEmpty: [{ cell: markerCell }, markerProps], removeEmpty: [{ cell: markerCell }],
   landscape: [{}, { params: landscape, origin: xyz, clip: box }],
   pond: [{}, { params: obj({}, { depth: int(1, 16), refill: bool, seed }) }],
   tree: [{ params: obj(at, { ...prop, height: int(3, 72), trunkRadius: positive(5), crown: positive(24), primaries: int(2, 8), airiness: unit,
@@ -96,6 +110,7 @@ function work(op: Op, terrainArea: number): number {
     case 'clear': case 'flatten': case 'mirror': case 'repaint': return boxVolume(boxFrom(op.box));
     case 'copy': return (2 + (op.count ?? 1)) * boxVolume(boxFrom(op.box));
     case 'move': return 3 * boxVolume(boxFrom(op.box));
+    case 'setOrigin': case 'clearOrigin': case 'placeEmpty': case 'editEmpty': case 'removeEmpty': return 1;
     case 'line': return (span(op.from, op.to) + 1) * side(Math.max(op.radius, 0.5)) ** 3;
     case 'ellipsoid': return op.radii.reduce((n, r) => n * side(r * (1 + (op.noise ?? 0))), 1);
     case 'cylinder': return op.height * side(1 + Math.max(op.radius, op.topRadius ?? 0)) ** 2;
@@ -124,6 +139,7 @@ export function validateOp(value: unknown, terrainArea = 0): { op: Op; work: num
   const [required, optional] = schemas[name as Op['op']];
   object(value, name, { op: choice(name), ...required }, { ...optional, capture: bool, captureLabel: text(100) });
   const op = value as Op;
+  if (op.op === 'editEmpty' && op.name === undefined && op.rotation === undefined) fail('editEmpty', '需要 name 或 rotation');
   if (op.op === 'cylinder' && op.innerRadius !== undefined && op.innerRadius >= op.radius) fail('cylinder.innerRadius', '必须小于 radius');
   if (op.op === 'disc' && op.innerRadius !== undefined && op.innerRadius >= op.radius) fail('disc.innerRadius', '必须小于 radius');
   if (op.op === 'tree' && op.params.splitAt !== undefined && op.params.splitAt >= (op.params.height ?? 30)) fail('tree.params.splitAt', '必须小于 height');

@@ -3,6 +3,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CHUNK_SIZE, chunkKey } from '../core/constants';
 import { meshChunk, type MeshData } from '../core/mesher';
 import type { MaterialDef } from '../core/materials';
+import { snapMarkerForward, type MarkerCell, type MarkerTool, type SceneMarkers } from '../core/markers';
+import { SceneMarkerView } from './sceneMarkers';
+import { buildPlacementPreview, DEFAULT_PREVIEW_SETTINGS, getVisiblePlacementEdges, type PlacementCell, type PreviewSettings } from '../core/placementPreview';
 import type { VoxelWorld } from '../core/voxelWorld';
 import { createSkyTexture } from './skyBackground';
 import { isTypingTarget } from './input';
@@ -27,12 +30,15 @@ export interface VoxelHit {
   normal: [number, number, number];
   material: number;
   distance: number;
+  marker?: MarkerTool;
+  markerName?: string;
 }
 
 export interface VoxelRendererEvents {
   onLockChange?: (locked: boolean) => void;
   onHover?: (hit: VoxelHit | null) => void;
-  onEdit?: (action: 'place' | 'destroy', x: number, y: number, z: number) => void;
+  onEdit?: (action: 'place' | 'destroy', x: number, y: number, z: number, normal?: PlacementCell) => void;
+  onMarkerEdit?: (action: 'place' | 'destroy', cell: MarkerCell, forward?: MarkerCell) => boolean;
   onCommit?: () => void;
   onCycleHotbar?: (delta: number) => void;
   onPick?: (hit: VoxelHit | null) => void;
@@ -42,7 +48,12 @@ export interface VoxelRendererEvents {
   onNotice?: (message: string) => void;
   onFeedback?: (feedback: { sound: boolean; particles: boolean }) => void;
   /** Cells the current brush would write for an anchor cell, mirroring included. */
-  previewCells?: (x: number, y: number, z: number) => Array<[number, number, number]>;
+  previewCells?: (x: number, y: number, z: number, normal: PlacementCell) => PlacementCell[];
+  isCurvePlacement?: () => boolean;
+  curvePreview?: (anchor: [number, number, number] | null) => {
+    cells: Array<[number, number, number]>;
+    points: ReadonlyArray<[number, number, number]>;
+  };
 }
 
 export interface VoxelRendererOptions extends VoxelRendererEvents {
@@ -78,11 +89,16 @@ export class VoxelRenderer {
   private dirty = new Set<string>();
   private materialCache = new Map<number, THREE.MeshStandardMaterial>();
   private highlight: THREE.LineSegments;
-  private ghost: THREE.Mesh;
-  private ghostMaterial: THREE.MeshBasicMaterial;
-  private previewGroup: THREE.Group;
-  private previewMaterial: THREE.MeshBasicMaterial;
-  private previewGeometry: THREE.BoxGeometry;
+  private ghost: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  private wirePreview: THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial>;
+  private previewSettings: PreviewSettings = { ...DEFAULT_PREVIEW_SETTINGS };
+  private previewEdges: ReturnType<typeof buildPlacementPreview>['edges'] | null = null;
+  private wireCamera = new THREE.Vector3(Infinity, Infinity, Infinity);
+  private curveMarkers: THREE.InstancedMesh;
+  private curveCells: ReadonlyArray<[number, number, number]> | null = null;
+  private curvePoints: ReadonlyArray<[number, number, number]> | null = null;
+  private previewDepth = new THREE.MeshBasicMaterial({ colorWrite: false });
+  private previewTransform = new THREE.Matrix4();
   private previewKey = '';
   private brush: BrushState = { ...DEFAULT_BRUSH };
   private sun: THREE.DirectionalLight;
@@ -93,6 +109,12 @@ export class VoxelRenderer {
   private dragging: 'place' | 'destroy' | null = null;
   private lastEditKey = '';
   private hovered: VoxelHit | null = null;
+  private markerView = new SceneMarkerView();
+  private markerTool: MarkerTool | null = null;
+  private markerLookup = new Map<string, { marker: MarkerTool; markerName: string }>();
+  private markerData: SceneMarkers | null = null;
+  private markerAim: MarkerCell = [0, 0, 1];
+  private markerDirection = new THREE.Vector3();
   private keys = new Set<string>();
   private velocity = new THREE.Vector3();
   private verticalVelocity = 0;
@@ -124,7 +146,7 @@ export class VoxelRenderer {
     this.hotbarMaterial = options.hotbarMaterial;
     this.events = options;
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -182,7 +204,7 @@ export class VoxelRenderer {
     grid.position.y = 0.002;
     (grid.material as THREE.Material).transparent = true;
     (grid.material as THREE.Material).opacity = 0.28;
-    this.scene.add(grid);
+    this.scene.add(grid, this.markerView.group);
 
     this.highlight = new THREE.LineSegments(
       new THREE.EdgesGeometry(new THREE.BoxGeometry(1.004, 1.004, 1.004)),
@@ -191,30 +213,34 @@ export class VoxelRenderer {
     this.highlight.visible = false;
     this.scene.add(this.highlight);
 
-    this.ghostMaterial = new THREE.MeshBasicMaterial({
-      color: '#ffffff',
-      transparent: true,
-      opacity: 0.28,
-      depthWrite: false,
-    });
-    this.ghost = new THREE.Mesh(new THREE.BoxGeometry(1.006, 1.006, 1.006), this.ghostMaterial);
+    this.ghost = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({
+      color: '#ffffff', transparent: true, opacity: 0.28, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
+    }));
     this.ghost.visible = false;
+    this.ghost.frustumCulled = false;
     this.scene.add(this.ghost);
-
-    // Multi-cell stamps pool their preview boxes in one group, so a 32³ brush
-    // does not allocate a mesh per cell every time the crosshair moves.
-    this.previewMaterial = new THREE.MeshBasicMaterial({
-      color: '#ffffff',
-      transparent: true,
-      opacity: 0.24,
-      depthWrite: false,
-    });
-    this.previewGeometry = new THREE.BoxGeometry(1.002, 1.002, 1.002);
-    this.previewGroup = new THREE.Group();
-    this.previewGroup.visible = false;
-    this.scene.add(this.previewGroup);
+    this.wirePreview = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({
+      color: '#ffffff', transparent: true, opacity: 0.82, depthWrite: false,
+    }));
+    this.wirePreview.visible = false;
+    this.wirePreview.frustumCulled = false;
+    this.scene.add(this.wirePreview);
+    this.curveMarkers = new THREE.InstancedMesh(
+      new THREE.OctahedronGeometry(0.19),
+      new THREE.MeshBasicMaterial({ color: '#78f9e9', depthTest: false }),
+      128,
+    );
+    this.curveMarkers.count = 0;
+    this.curveMarkers.frustumCulled = false;
+    this.curveMarkers.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.scene.add(this.curveMarkers);
+    this.curveMarkers.renderOrder = 3;
     this.particles.group.renderOrder = 2;
     this.scene.add(this.particles.group);
+    for (const helper of [grid, this.highlight, this.ghost, this.wirePreview, this.curveMarkers, this.particles.group]) {
+      helper.traverse((object) => object.layers.enable(1));
+    }
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
@@ -261,6 +287,25 @@ export class VoxelRenderer {
     this.refreshAll();
   }
 
+  setMarkers(markers: SceneMarkers): void {
+    if (this.markerData === markers) return;
+    this.markerData = markers;
+    this.markerLookup.clear();
+    for (const empty of markers.empties) this.markerLookup.set(empty.cell.join(','), { marker: 'empty', markerName: empty.name });
+    if (markers.origin) this.markerLookup.set(markers.origin.join(','), { marker: 'origin', markerName: '原点方块' });
+    this.markerView.setMarkers(markers);
+    this.previewKey = '';
+    this.curveCells = null;
+    this.setHovered(this.pointerLocked && this.controlsEnabled ? this.pick() : null);
+  }
+
+  setMarkerTool(tool: MarkerTool | null): void {
+    this.markerTool = tool;
+    this.previewKey = '';
+    this.curveCells = null;
+    this.updateGhost();
+  }
+
   setMaterials(materials: MaterialDef[]): void {
     this.materials = materials;
     this.raytrace.setMaterials(materials);
@@ -298,14 +343,17 @@ export class VoxelRenderer {
 
   setRenderMode(mode: 'raster' | 'raytracing'): void {
     if (mode === 'raytracing') {
-      // The preview is a snapshot of the world. Rebuild it on entry so edits
-      // made in raster mode appear instead of the previous/empty scene.
+      // Sync edits made while the raster renderer was active.
       this.raytrace.setScene(this.world, this.materials);
     }
     this.renderMode = mode;
     this.raytraceSceneDirty = false;
     this.setHovered(null);
     this.raytrace.setActive(mode === 'raytracing');
+  }
+
+  setRaytraceOptions(options: { scale?: number; samples?: number }): void {
+    this.raytrace.setQuality(options);
   }
 
   setEnvironment(preset: HdriPreset): void {
@@ -366,62 +414,97 @@ export class VoxelRenderer {
     if (ly === CHUNK_SIZE - 1) this.dirty.add(chunkKey(cx, cy + 1, cz));
     if (lz === 0) this.dirty.add(chunkKey(cx, cy, cz - 1));
     if (lz === CHUNK_SIZE - 1) this.dirty.add(chunkKey(cx, cy, cz + 1));
+    this.previewKey = '';
     if (this.renderMode === 'raytracing') this.raytraceSceneDirty = true;
   }
 
   updateGhost(): void {
-    if (!this.hovered || this.mode !== 'fly') {
-      this.ghost.visible = false;
-      this.previewGroup.visible = false;
-      this.previewKey = '';
-      return;
-    }
     const source = this.materials.find((material) => material.id === this.hotbarMaterial());
-    const color = source?.baseColor ?? '#ffffff';
-    this.ghostMaterial.color.setStyle(color, THREE.SRGBColorSpace);
-    this.previewMaterial.color.setStyle(color, THREE.SRGBColorSpace);
-    const [nx, ny, nz] = this.hovered.normal;
-
-    if (this.brush.shape === 'single' || !this.events.previewCells) {
-      this.previewGroup.visible = false;
-      this.previewKey = '';
-      this.ghost.position.set(
-        this.hovered.x + 0.5 + nx,
-        this.hovered.y + 0.5 + ny,
-        this.hovered.z + 0.5 + nz,
-      );
-      this.ghost.visible = true;
+    this.ghost.material.color.setStyle(source?.baseColor ?? '#ffffff', THREE.SRGBColorSpace);
+    this.wirePreview.material.color.copy(this.ghost.material.color).lerp(new THREE.Color(0.85, 0.95, 1), 0.65);
+    const hit = this.mode === 'fly' ? this.hovered : null;
+    const anchor: PlacementCell | null = hit
+      ? [hit.x + hit.normal[0], hit.y + hit.normal[1], hit.z + hit.normal[2]] : null;
+    if (this.markerTool) {
+      this.ghost.visible = this.wirePreview.visible = false;
+      this.curveMarkers.count = 0;
+      this.camera.getWorldDirection(this.markerDirection);
+      this.markerAim = snapMarkerForward(this.markerDirection.toArray());
+      const empty = anchor && this.world.get(...anchor) === 0 && !this.markerLookup.has(anchor.join(','));
+      this.markerView.setPreview(this.markerTool, empty ? anchor : null, this.markerAim);
       return;
     }
-
-    // Multi-cell stamp, anchored where a right click would write.
-    this.ghost.visible = false;
-    const ax = this.hovered.x + nx;
-    const ay = this.hovered.y + ny;
-    const az = this.hovered.z + nz;
-    const { axis, sign } = resolveBrushDirection(this.brush, this.hovered.normal);
-    const cells = this.events.previewCells(ax, ay, az);
-    const key = this.brush.shape + '|' + this.brush.anchor + '|' + this.brush.size + '|'
-      + axis + '|' + sign + '|' + ax + ',' + ay + ',' + az + '|' + cells.length;
+    this.markerView.setPreview(null, null, this.markerAim);
+    if (this.events.isCurvePlacement?.() && this.events.curvePreview) {
+      const { cells, points } = this.events.curvePreview(anchor);
+      this.previewKey = '';
+      if (cells !== this.curveCells) this.rebuildPreview(cells);
+      if (points !== this.curvePoints) this.setPreviewInstances(this.curveMarkers, points);
+      this.curveCells = cells;
+      this.curvePoints = points;
+      return;
+    }
+    this.curveCells = this.curvePoints = null;
+    this.curveMarkers.count = 0;
+    if (!hit || !anchor) {
+      this.ghost.visible = this.wirePreview.visible = false;
+      this.previewKey = '';
+      return;
+    }
+    const { axis, sign } = resolveBrushDirection(this.brush, hit.normal);
+    const key = `${axis}|${sign}|${anchor.join(',')}`;
     if (key === this.previewKey) return;
     this.previewKey = key;
+    const cells = this.events.previewCells?.(...anchor, hit.normal)
+      ?? (this.world.get(...anchor) === 0 ? [anchor] : []);
     this.rebuildPreview(cells);
   }
 
-  /** Rebuilds the stamp preview, sharing one geometry across every box. */
-  private rebuildPreview(cells: Array<[number, number, number]>): void {
-    this.previewGroup.clear();
-    // Very large stamps thin out the preview so the ghost stays cheap; the
-    // actual build still covers every cell.
-    const cap = 4096;
-    const step = cells.length > cap ? Math.ceil(cells.length / cap) : 1;
+  private rebuildPreview(cells: readonly PlacementCell[]): void {
+    const { faces, edges } = buildPlacementPreview(cells, this.previewSettings);
+    this.ghost.geometry.dispose();
+    this.ghost.geometry = new THREE.BufferGeometry();
+    this.ghost.geometry.setAttribute('position', new THREE.BufferAttribute(faces, 3));
+    this.ghost.visible = faces.length > 0;
+    this.wirePreview.geometry.dispose();
+    this.wirePreview.geometry = new THREE.BufferGeometry();
+    this.previewEdges = edges;
+    const positions = this.previewSettings.cullBackFaces ? new Float32Array(edges.positions.length) : edges.positions;
+    this.wirePreview.geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3).setUsage(THREE.DynamicDrawUsage));
+    this.wirePreview.visible = edges.positions.length > 0;
+    this.wireCamera.set(Infinity, Infinity, Infinity);
+    this.updateWireVisibility();
+  }
+
+  private updateWireVisibility(): void {
+    if (!this.wirePreview.visible || !this.previewEdges || !this.previewSettings.cullBackFaces) return;
+    const position = this.camera.position;
+    if (this.wireCamera.equals(position)) return;
+    this.wireCamera.copy(position);
+    const buffer = this.wirePreview.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const edges = getVisiblePlacementEdges(this.previewEdges, [position.x, position.y, position.z], true, buffer.array as Float32Array);
+    this.wirePreview.geometry.setDrawRange(0, edges.length / 3);
+    buffer.needsUpdate = true;
+  }
+
+  setPreviewSettings(settings: PreviewSettings): void {
+    this.previewSettings = { ...settings };
+    this.ghost.material.side = settings.cullBackFaces ? THREE.FrontSide : THREE.DoubleSide;
+    this.ghost.material.forceSinglePass = true;
+    this.previewKey = '';
+    this.curveCells = null;
+    this.updateGhost();
+  }
+
+  private setPreviewInstances(mesh: THREE.InstancedMesh, cells: ReadonlyArray<[number, number, number]>): void {
+    const step = Math.max(1, Math.ceil(cells.length / mesh.instanceMatrix.count));
+    let count = 0;
     for (let index = 0; index < cells.length; index += step) {
       const [x, y, z] = cells[index];
-      const mesh = new THREE.Mesh(this.previewGeometry, this.previewMaterial);
-      mesh.position.set(x + 0.5, y + 0.5, z + 0.5);
-      this.previewGroup.add(mesh);
+      mesh.setMatrixAt(count++, this.previewTransform.makeTranslation(x + 0.5, y + 0.5, z + 0.5));
     }
-    this.previewGroup.visible = this.previewGroup.children.length > 0;
+    mesh.count = count;
+    mesh.instanceMatrix.needsUpdate = true;
   }
 
   setBrush(brush: BrushState): void {
@@ -436,6 +519,7 @@ export class VoxelRenderer {
     this.resizeObserver.disconnect();
     this.unbindInput();
     this.raytrace.dispose();
+    this.markerView.dispose();
     this.particles.dispose();
     this.sounds.dispose();
     this.orbit.dispose();
@@ -444,9 +528,8 @@ export class VoxelRenderer {
       this.scene.remove(view.mesh);
       view.mesh.geometry.dispose();
     }
-    this.previewGeometry.dispose();
-    this.previewMaterial.dispose();
-    this.previewGroup.clear();
+    this.curveMarkers.dispose();
+    this.previewDepth.dispose();
     for (const material of this.materialCache.values()) material.dispose();
     this.materialCache.clear();
     if (this.scene.background instanceof THREE.Texture) this.scene.background.dispose();
@@ -495,6 +578,7 @@ export class VoxelRenderer {
       return;
     }
     const mesh = new THREE.Mesh(geometry, materials);
+    mesh.layers.enable(2);
     mesh.position.set(cx * CHUNK_SIZE, cy * CHUNK_SIZE, cz * CHUNK_SIZE);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -545,7 +629,7 @@ export class VoxelRenderer {
     else this.orbit.update();
 
     if (this.renderMode === 'raytracing') {
-      if (this.raytraceSceneDirty && time - this.raytraceRefreshAt >= 120) {
+      if (this.raytraceSceneDirty && time - this.raytraceRefreshAt >= 33) {
         this.raytraceSceneDirty = false;
         this.raytraceRefreshAt = time;
         this.raytrace.setScene(this.world, this.materials);
@@ -555,7 +639,11 @@ export class VoxelRenderer {
 
     this.flushDirty();
     this.particles.update(delta);
-    this.renderer.render(this.scene, this.camera);
+    if (this.mode === 'fly' && this.pointerLocked && this.controlsEnabled) this.setHovered(this.pick());
+    this.updateWireVisibility();
+    this.markerView.update(this.camera.position);
+    if (this.renderMode === 'raytracing' && this.raytrace.hasPresentedFrame) this.renderEditingLayer();
+    else this.renderer.render(this.scene, this.camera);
 
     this.frameCount += 1;
     this.fpsTime += delta;
@@ -569,6 +657,31 @@ export class VoxelRenderer {
       this.fpsTime = 0;
     }
   };
+
+  private renderEditingLayer(): void {
+    const background = this.scene.background;
+    const mask = this.camera.layers.mask;
+    const shadows = this.renderer.shadowMap.enabled;
+    this.scene.background = null;
+    this.renderer.autoClear = false;
+    this.renderer.shadowMap.enabled = false;
+    try {
+      this.renderer.clear();
+      // Keep the raster geometry as a depth mask so helpers remain occluded.
+      this.camera.layers.set(2);
+      this.scene.overrideMaterial = this.previewDepth;
+      this.renderer.render(this.scene, this.camera);
+      this.scene.overrideMaterial = null;
+      this.camera.layers.set(1);
+      this.renderer.render(this.scene, this.camera);
+    } finally {
+      this.scene.overrideMaterial = null;
+      this.scene.background = background;
+      this.camera.layers.mask = mask;
+      this.renderer.shadowMap.enabled = shadows;
+      this.renderer.autoClear = true;
+    }
+  }
 
   private updateFly(delta: number): void {
     const dt = Math.min(delta, 0.1);
@@ -601,11 +714,11 @@ export class VoxelRenderer {
     this.hovered = hit;
     if (!hit) {
       this.highlight.visible = false;
-      this.ghost.visible = false;
+      this.updateGhost();
       if (previous) this.events.onHover?.(null);
       return;
     }
-    this.highlight.visible = hit.material > 0;
+    this.highlight.visible = hit.material > 0 || !!hit.marker;
     this.highlight.position.set(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5);
     this.updateGhost();
     if (
@@ -613,6 +726,9 @@ export class VoxelRenderer {
       previous.x !== hit.x ||
       previous.y !== hit.y ||
       previous.z !== hit.z ||
+      previous.material !== hit.material ||
+      previous.marker !== hit.marker ||
+      previous.markerName !== hit.markerName ||
       previous.normal.join() !== hit.normal.join()
     ) {
       this.events.onHover?.(hit);
@@ -639,6 +755,8 @@ export class VoxelRenderer {
     while (distance <= REACH) {
       const material = this.world.get(x, y, z);
       if (material !== 0) return { x, y, z, normal, material, distance };
+      const marker = this.markerLookup.size ? this.markerLookup.get(`${x},${y},${z}`) : undefined;
+      if (marker) return { x, y, z, normal, material: 0, distance, ...marker };
       if (tMaxX < tMaxY && tMaxX < tMaxZ) {
         x += stepX; distance = tMaxX; tMaxX += tDeltaX; normal = [-stepX, 0, 0];
       } else if (tMaxY < tMaxZ) {
@@ -669,23 +787,37 @@ export class VoxelRenderer {
     };
   }
 
-  private applyEdit(action: 'place' | 'destroy'): void {
+  private applyEdit(action: 'place' | 'destroy', allowMarker = true): void {
     if (!this.strokeCooldown.tryConsume(action)) return;
     const hit = this.pick();
     if (!hit) return;
-    if (action === 'destroy' && hit.material === 0) return;
+    if (action === 'destroy' && hit.marker) {
+      if (allowMarker && this.events.onMarkerEdit?.('destroy', [hit.x, hit.y, hit.z])) {
+        this.appliedEdits += 1;
+        if (this.soundEnabled) this.sounds.play('destroy');
+      }
+      return;
+    }
+    if (action === 'destroy' && (hit.material === 0 || this.markerTool)) return;
     let x = hit.x, y = hit.y, z = hit.z;
     if (action === 'place') {
       const [nx, ny, nz] = hit.normal;
       x += nx; y += ny; z += nz;
-      // A stamp may still have free cells to fill when its anchor is occupied,
-      // so only a single-cell brush is blocked outright.
-      if (this.brush.shape === 'single' && this.world.get(x, y, z) !== 0) return;
     }
     const key = `${action}:${x},${y},${z}`;
     if (key === this.lastEditKey) return;
     this.lastEditKey = key;
-    this.events.onEdit?.(action, x, y, z);
+    if (this.markerTool && action === 'place') {
+      if (!allowMarker) return;
+      this.camera.getWorldDirection(this.markerDirection);
+      const forward = snapMarkerForward(this.markerDirection.toArray());
+      if (this.events.onMarkerEdit?.('place', [x, y, z], forward)) {
+        this.appliedEdits += 1;
+        if (this.soundEnabled) this.sounds.play('place');
+      }
+      return;
+    }
+    this.events.onEdit?.(action, x, y, z, hit.normal);
     this.appliedEdits += 1;
     this.emitEditFeedback(action, x, y, z, hit.material);
     this.setHovered(this.pick());
@@ -764,12 +896,12 @@ export class VoxelRenderer {
 
       if (event.button === 0) {
         if (!this.editCooldown.tryConsume('destroy')) return;
-        this.dragging = 'destroy';
+        this.dragging = this.markerTool || this.pick()?.marker ? null : 'destroy';
         this.lastEditKey = '';
         this.applyEdit('destroy');
       } else if (event.button === 2) {
         if (!this.editCooldown.tryConsume('place')) return;
-        this.dragging = 'place';
+        this.dragging = this.markerTool || this.events.isCurvePlacement?.() ? null : 'place';
         this.lastEditKey = '';
         this.applyEdit('place');
       }
@@ -874,7 +1006,7 @@ export class VoxelRenderer {
   }
 }
 
-function applyMaterial(target: THREE.MeshStandardMaterial, source: MaterialDef): void {
+export function applyMaterial(target: THREE.MeshStandardMaterial, source: MaterialDef): void {
   // Per-voxel appearance is supplied by geometry attributes. Keeping the
   // material factors neutral prevents base color, AO and emission twice.
   target.color.setRGB(1, 1, 1);
@@ -908,7 +1040,7 @@ const SUBSURFACE_LIGHTING_CHUNK = (() => {
     .join(RE_DIRECT + '\n' + WRAP + '\n');
 })();
 
-function applyVoxelShader(material: THREE.MeshStandardMaterial): void {
+export function applyVoxelShader(material: THREE.MeshStandardMaterial): void {
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -972,7 +1104,7 @@ function applyVoxelShader(material: THREE.MeshStandardMaterial): void {
   material.customProgramCacheKey = () => 'pixel3d-voxel-appearance-v2';
 }
 
-function buildGeometry(data: MeshData): THREE.BufferGeometry {
+export function buildGeometry(data: MeshData): THREE.BufferGeometry {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
   geometry.setAttribute('normal', new THREE.BufferAttribute(data.normals, 3));

@@ -17,6 +17,20 @@ import {
 } from '../core/brush';
 import { HISTORY_LIMIT, History, type VoxelChange } from '../core/history';
 import {
+  EMPTY_MARKERS,
+  isMarkerCell,
+  isMarkerRotation,
+  markerCellKey,
+  nextEmptyMarkerName,
+  normalizeEmptyMarkerName,
+  sameMarkerCell,
+  snapMarkerForward,
+  type MarkerCell,
+  type MarkerTool,
+  type SceneMarkers,
+} from '../core/markers';
+import { DEFAULT_PREVIEW_SETTINGS, type PreviewSettings } from '../core/placementPreview';
+import {
   EMISSIVE_INTENSITY_MAX,
   HOTBAR_SIZE,
   clamp01,
@@ -38,6 +52,17 @@ import { buildDemoScene } from './demo';
 import { VoxelRenderer, type CameraMode, type VoxelHit, type VoxelRendererOptions } from '../render/VoxelRenderer';
 import type { HdriPreset } from '../render/environment';
 import { NO_MIRROR, mirrorPositions, type MirrorAxes } from '../core/mirror';
+import {
+  CURVE_MAX_POINTS,
+  CURVE_MODES,
+  clampCurveRadius,
+  isCurvePoint,
+  rasterizeCurve,
+  sameCurvePoint,
+  type CurveMode,
+  type CurvePoint,
+  type CurveRaster,
+} from '../core/curve';
 import {
   AUTOSAVE_INTERVAL_MS,
   deleteAutosave,
@@ -68,6 +93,8 @@ export interface EditorSnapshot {
   hdri: HdriPreset;
   mirror: MirrorAxes;
   projectName: string;
+  markers: SceneMarkers;
+  markerTool: MarkerTool | null;
   materials: MaterialDef[];
   hotbar: HotbarState;
   activeMaterial: MaterialDef;
@@ -76,6 +103,7 @@ export interface EditorSnapshot {
   canRedo: boolean;
   /** Build tool state, mirrored into the HUD and the L size panel. */
   brush: BrushState;
+  preview: PreviewSettings;
   /** Axis the stamp currently uses, already resolved from the aimed normal. */
   brushAxis: BrushAxis;
   /** Growth direction along that axis: +1 towards larger coordinates. */
@@ -83,6 +111,7 @@ export interface EditorSnapshot {
   brushLabel: string;
   brushCells: number;
   brushSizeOpen: boolean;
+  curve: { enabled: boolean; mode: CurveMode; radius: number; points: readonly CurvePoint[] };
   /** Undo steps currently available, for the readout. */
   historyDepth: number;
   voxelCount: number;
@@ -130,7 +159,20 @@ export class Editor {
   private hdri: HdriPreset = 'studio';
   private mirror: MirrorAxes = { ...NO_MIRROR };
   private brush: BrushState = { ...DEFAULT_BRUSH };
+  private preview: PreviewSettings = { ...DEFAULT_PREVIEW_SETTINGS };
   private brushSizeOpen = false;
+  private markerTool: MarkerTool | null = null;
+  private markerCells = new Set<string>();
+  private curveEnabled = false;
+  private curveMode: CurveMode = 'linear';
+  private curveRadius = 0;
+  private curvePoints: readonly CurvePoint[] = [];
+  private curveCache: {
+    anchor: CurvePoint | null;
+    points: readonly CurvePoint[];
+    raster: CurveRaster;
+    cells: CurvePoint[];
+  } | null = null;
   private container: HTMLElement | null = null;
   private dirty = true;
   private raf = 0;
@@ -174,8 +216,13 @@ export class Editor {
         this.hovered = hit;
         this.schedule();
       },
-      onEdit: (action, x, y, z) => this.applyEdit(action, x, y, z),
-      previewCells: (x, y, z) => this.previewCells(x, y, z),
+      onEdit: (action, x, y, z, normal) => this.handleRendererEdit(action, x, y, z, normal),
+      onMarkerEdit: (action, cell, forward) => action === 'destroy'
+        ? this.destroyMarker(cell)
+        : this.placeMarker(...cell, forward),
+      previewCells: (x, y, z, normal) => this.previewCells(x, y, z, normal),
+      isCurvePlacement: () => this.isCurvePlacement(),
+      curvePreview: (anchor: CurvePoint | null) => this.curvePreview(anchor),
       onCommit: () => this.commitStroke(),
       onCycleHotbar: (delta) => this.cycleHotbar(delta),
       onPick: (hit) => {
@@ -203,6 +250,8 @@ export class Editor {
     };
     this.renderer = new VoxelRenderer(container, options);
     this.renderer.setBrush(this.brush);
+    this.renderer.setMarkerTool(this.markerTool);
+    this.renderer.setPreviewSettings(this.preview);
     this.renderer.setEditCooldown(this.editCooldownMs);
     this.renderer.setSoundEnabled(this.soundEnabled);
     this.renderer.setParticlesEnabled(this.particlesEnabled);
@@ -261,6 +310,8 @@ export class Editor {
       hdri: this.hdri,
       mirror: { ...this.mirror },
       projectName: this.project.name,
+      markers: this.project.markers ?? EMPTY_MARKERS,
+      markerTool: this.markerTool,
       materials: this.project.materials,
       hotbar: this.project.hotbar,
       activeMaterial: active,
@@ -268,6 +319,7 @@ export class Editor {
       canUndo: this.history.canUndo,
       canRedo: this.history.canRedo,
       brush: { ...this.brush },
+      preview: this.preview,
       brushAxis: this.currentBrushDirection().axis,
       brushSign: this.currentBrushDirection().sign,
       brushLabel: brushSummary(
@@ -281,6 +333,7 @@ export class Editor {
         this.currentBrushDirection().axis,
       ),
       brushSizeOpen: this.brushSizeOpen,
+      curve: { enabled: this.curveEnabled, mode: this.curveMode, radius: this.curveRadius, points: this.curvePoints },
       historyDepth: this.history.depth,
       voxelCount: this.project.world.voxelCount,
       chunkCount: this.project.world.chunks.size,
@@ -306,10 +359,24 @@ export class Editor {
    * Applies one brush stamp at an anchor cell. Public so the renderer callback
    * and any scripting hook share exactly one implementation.
    */
-  applyEdit(action: 'place' | 'destroy', x: number, y: number, z: number): void {
+  applyEdit(action: 'place' | 'destroy', x: number, y: number, z: number, normal?: CurvePoint): void {
+    this.applyEditCells(action, action === 'place' ? this.previewCells(x, y, z, normal) : this.stampCells(x, y, z, normal));
+  }
+
+  private handleRendererEdit(action: 'place' | 'destroy', x: number, y: number, z: number, normal?: CurvePoint): void {
+    if (!this.curveEnabled) {
+      this.applyEdit(action, x, y, z, normal);
+    } else if (action === 'place') {
+      this.appendCurvePoint([x, y, z]);
+    } else {
+      this.applyEditCells(action, [[x, y, z]]);
+    }
+  }
+
+  private applyEditCells(action: 'place' | 'destroy', cells: readonly CurvePoint[]): void {
     const material = action === 'place' ? this.activeMaterial.id : 0;
     let changed = false;
-    for (const [tx, ty, tz] of this.stampCells(x, y, z)) {
+    for (const [tx, ty, tz] of cells) {
       const before = this.project.world.get(tx, ty, tz);
       if (before === material) continue;
       if (action === 'place' && before !== 0) continue;
@@ -324,7 +391,195 @@ export class Editor {
       this.renderer?.markDirty(tx, ty, tz);
       changed = true;
     }
-    if (changed) this.schedule();
+    if (changed) {
+      if (this.curveEnabled) this.updateCurvePlacement();
+      else this.schedule();
+    }
+  }
+
+  setMarkerTool(tool: MarkerTool | null): void {
+    if (tool === this.markerTool) return;
+    this.commitStroke();
+    if (tool && this.curveEnabled) this.setCurvePlacement(false);
+    this.markerTool = tool;
+    this.renderer?.setMarkerTool(tool);
+    this.schedule();
+  }
+
+  placeMarker(x: number, y: number, z: number, forward: readonly number[] = [0, 0, 1]): boolean {
+    const cell: MarkerCell = [x, y, z];
+    if (!this.markerTool || !isMarkerCell(cell) || !this.isFreeCell(x, y, z)) return false;
+    const markers = this.project.markers ?? EMPTY_MARKERS;
+    if (this.markerTool === 'origin') {
+      return this.commitMarkers({ ...markers, origin: cell });
+    }
+    const name = nextEmptyMarkerName(new Set(markers.empties.map((marker) => marker.name)));
+    return this.commitMarkers({
+      ...markers,
+      empties: [...markers.empties, { name, cell, forward: snapMarkerForward(forward) }],
+    });
+  }
+
+  destroyMarker(cell: MarkerCell): boolean {
+    const markers = this.project.markers ?? EMPTY_MARKERS;
+    if (!this.markerCells.has(markerCellKey(...cell))) return false;
+    if (sameMarkerCell(markers.origin, cell)) return this.commitMarkers({ ...markers, origin: null });
+    return this.commitMarkers({ ...markers, empties: markers.empties.filter((marker) => !sameMarkerCell(marker.cell, cell)) });
+  }
+
+  renameEmptyMarker(cell: MarkerCell, name: string): boolean {
+    return this.updateEmptyMarker(cell, { name });
+  }
+
+  updateEmptyMarker(cell: MarkerCell, patch: { name?: string; rotation?: MarkerCell }): boolean {
+    const markers = this.project.markers ?? EMPTY_MARKERS;
+    const index = markers.empties.findIndex((marker) => sameMarkerCell(marker.cell, cell));
+    if (index < 0) return false;
+    const marker = markers.empties[index];
+    const name = patch.name === undefined ? marker.name : normalizeEmptyMarkerName(patch.name);
+    if (!name || markers.empties.some((other, i) => i !== index && other.name === name)) return false;
+
+    const rotation = patch.rotation;
+    if (rotation !== undefined && !isMarkerRotation(rotation)) return false;
+    const rotationChanged = rotation !== undefined && !sameMarkerCell(marker.rotation ?? [0, 0, 0], rotation);
+    if (name === marker.name && !rotationChanged) return false;
+
+    const empties = [...markers.empties];
+    empties[index] = { ...marker, name, ...(rotationChanged ? { rotation: [...rotation] } : {}) };
+    return this.commitMarkers({ ...markers, empties });
+  }
+
+  private commitMarkers(after: SceneMarkers): boolean {
+    this.commitStroke();
+    this.history.pushMarkers(this.project.markers ?? EMPTY_MARKERS, after);
+    this.setSceneMarkers(after);
+    this.refreshMarkers();
+    return true;
+  }
+
+  private refreshMarkers(): void {
+    this.curveCache = null;
+    this.renderer?.setMarkers(this.project.markers ?? EMPTY_MARKERS);
+    this.renderer?.updateGhost();
+    this.schedule();
+  }
+
+  private setSceneMarkers(markers: SceneMarkers): void {
+    this.project.markers = markers.origin || markers.empties.length ? markers : undefined;
+    this.markerCells = new Set(markers.empties.map((marker) => markerCellKey(...marker.cell)));
+    if (markers.origin) this.markerCells.add(markerCellKey(...markers.origin));
+  }
+
+  private isFreeCell(x: number, y: number, z: number): boolean {
+    return this.project.world.get(x, y, z) === 0
+      && (this.markerCells.size === 0 || !this.markerCells.has(markerCellKey(x, y, z)));
+  }
+
+  isCurvePlacement(): boolean {
+    return this.curveEnabled;
+  }
+
+  getCurvePoints(): readonly CurvePoint[] {
+    return this.curvePoints.map((point) => [...point]);
+  }
+
+  setCurvePlacement(enabled: boolean): void {
+    if (enabled === this.curveEnabled) return;
+    this.commitStroke();
+    this.curveEnabled = enabled;
+    if (enabled) this.setMarkerTool(null);
+    this.curvePoints = [];
+    this.updateCurvePlacement();
+  }
+
+  setCurveMode(mode: CurveMode): void {
+    if (mode === this.curveMode || !CURVE_MODES.includes(mode)) return;
+    this.curveMode = mode;
+    this.updateCurvePlacement();
+  }
+
+  setCurveRadius(radius: number): void {
+    const next = clampCurveRadius(radius);
+    if (next === this.curveRadius) return;
+    this.curveRadius = next;
+    this.updateCurvePlacement();
+  }
+
+  appendCurvePoint(point: CurvePoint): boolean {
+    if (!this.curveEnabled || !isCurvePoint(point) || sameCurvePoint(this.curvePoints.at(-1), point)) return false;
+    if (this.curvePoints.length === CURVE_MAX_POINTS) {
+      this.flash(`控制点数量已达上限 ${CURVE_MAX_POINTS}`);
+      return false;
+    }
+    this.curvePoints = [...this.curvePoints, [...point]];
+    this.updateCurvePlacement();
+    return true;
+  }
+
+  removeLastCurvePoint(): boolean {
+    if (!this.curvePoints.length) return false;
+    this.curvePoints = this.curvePoints.slice(0, -1);
+    this.updateCurvePlacement();
+    return true;
+  }
+
+  cancelCurvePlacement(): void {
+    if (!this.curvePoints.length) return;
+    this.curvePoints = [];
+    this.updateCurvePlacement();
+  }
+
+  confirmCurvePlacement(options?: EditOptions): number {
+    return this.commitCurve('place', options);
+  }
+
+  confirmCurveRemoval(options?: EditOptions): number {
+    return this.commitCurve('destroy', options);
+  }
+
+  private commitCurve(action: 'place' | 'destroy', options?: EditOptions): number {
+    if (!this.curveEnabled || !this.curvePoints.length) return 0;
+    const { raster, cells } = this.getCurveRaster(null);
+    if (raster.limited) {
+      this.flash('曲线范围过大，请缩小半径或移除控制点');
+      return 0;
+    }
+    this.commitStroke(options);
+    const placing = action === 'place';
+    const after = placing ? this.activeMaterial.id : 0;
+    const changes: VoxelChange[] = [];
+    for (const [x, y, z] of placing ? cells : raster.cells) {
+      const before = this.project.world.get(x, y, z);
+      if (placing ? !this.isFreeCell(x, y, z) : before === 0) continue;
+      this.project.world.set(x, y, z, after);
+      this.renderer?.markDirty(x, y, z);
+      changes.push({ x, y, z, before, after });
+    }
+    this.history.push(changes);
+    this.cancelCurvePlacement();
+    if (changes.length) this.captureTimelapse(placing ? '手动 · 放置曲线' : '手动 · 消除曲线', changes, options);
+    return changes.length;
+  }
+
+  private curvePreview(anchor: CurvePoint | null): { cells: CurvePoint[]; points: readonly CurvePoint[] } {
+    return this.getCurveRaster(anchor);
+  }
+
+  private getCurveRaster(anchor: CurvePoint | null): NonNullable<Editor['curveCache']> {
+    if (anchor && (!isCurvePoint(anchor) || this.curvePoints.length === CURVE_MAX_POINTS || sameCurvePoint(this.curvePoints.at(-1), anchor))) {
+      anchor = null;
+    }
+    if (this.curveCache && sameCurvePoint(this.curveCache.anchor ?? undefined, anchor ?? undefined)) return this.curveCache;
+    const points = anchor ? [...this.curvePoints, anchor] : this.curvePoints;
+    const raster = rasterizeCurve(points, this.curveMode, this.curveRadius, this.mirror);
+    const cells = raster.cells.filter(([x, y, z]) => this.isFreeCell(x, y, z));
+    return this.curveCache = { anchor, points, raster, cells };
+  }
+
+  private updateCurvePlacement(): void {
+    this.curveCache = null;
+    this.renderer?.updateGhost();
+    this.schedule();
   }
 
   /**
@@ -332,8 +587,8 @@ export class Editor {
    * The renderer previews exactly this set so the ghost never disagrees with
    * what a click actually builds.
    */
-  private stampCells(x: number, y: number, z: number): Array<[number, number, number]> {
-    const { axis, sign } = this.currentBrushDirection();
+  private stampCells(x: number, y: number, z: number, normal?: CurvePoint): CurvePoint[] {
+    const { axis, sign } = this.currentBrushDirection(normal);
     const cells = brushCells(
       this.brush.shape,
       this.brush.anchor,
@@ -357,12 +612,18 @@ export class Editor {
   }
 
   /** Cells the current brush would write for the aimed cell, for the preview. */
-  previewCells(x: number, y: number, z: number): Array<[number, number, number]> {
-    return this.stampCells(x, y, z);
+  previewCells(x: number, y: number, z: number, normal?: CurvePoint): CurvePoint[] {
+    return this.stampCells(x, y, z, normal).filter(([tx, ty, tz]) => this.isFreeCell(tx, ty, tz));
   }
 
-  private currentBrushDirection(): { axis: BrushAxis; sign: BrushSign } {
-    return resolveBrushDirection(this.brush, this.hovered?.normal ?? [0, 1, 0]);
+  setPreviewSettings(patch: Partial<PreviewSettings>): void {
+    this.preview = { ...this.preview, ...patch };
+    this.renderer?.setPreviewSettings(this.preview);
+    this.schedule();
+  }
+
+  private currentBrushDirection(normal = this.hovered?.normal ?? [0, 1, 0]): { axis: BrushAxis; sign: BrushSign } {
+    return resolveBrushDirection(this.brush, normal);
   }
 
   get brushState(): BrushState {
@@ -472,19 +733,23 @@ export class Editor {
   }
 
   undo(options?: EditOptions): void {
+    this.commitStroke(options);
     const changes = this.history.nextUndoChanges;
-    if (!this.history.undo(this.project.world)) return;
-    this.refreshScene();
+    if (!this.history.undo(this.project.world, (markers) => this.setSceneMarkers(markers))) return;
+    if (changes) this.refreshScene();
+    else this.refreshMarkers();
     this.flash('已撤销');
-    this.captureTimelapse('手动 · 撤销', changes, options);
+    if (changes) this.captureTimelapse('手动 · 撤销', changes, options);
   }
 
   redo(options?: EditOptions): void {
+    this.commitStroke(options);
     const changes = this.history.nextRedoChanges;
-    if (!this.history.redo(this.project.world)) return;
-    this.refreshScene();
+    if (!this.history.redo(this.project.world, (markers) => this.setSceneMarkers(markers))) return;
+    if (changes) this.refreshScene();
+    else this.refreshMarkers();
     this.flash('已重做');
-    this.captureTimelapse('手动 · 重做', changes, options);
+    if (changes) this.captureTimelapse('手动 · 重做', changes, options);
   }
 
   toggleTimelapseRecording(): void {
@@ -524,8 +789,10 @@ export class Editor {
   }
 
   private refreshScene(): void {
+    this.curveCache = null;
     this.renderer?.setWorld(this.project.world);
     this.renderer?.setMaterials(this.project.materials);
+    this.renderer?.setMarkers(this.project.markers ?? EMPTY_MARKERS);
     this.renderer?.refreshAll();
     this.schedule();
   }
@@ -733,13 +1000,14 @@ export class Editor {
   }
 
   toggleMirrorAxis(axis: keyof MirrorAxes): void {
-    this.mirror = { ...this.mirror, [axis]: !this.mirror[axis] };
-    this.schedule();
+    this.setMirrorAxis(axis, !this.mirror[axis]);
   }
 
   setMirrorAxis(axis: keyof MirrorAxes, enabled: boolean): void {
+    if (this.mirror[axis] === enabled) return;
     this.mirror = { ...this.mirror, [axis]: enabled };
-    this.schedule();
+    this.updateCurvePlacement();
+    if (!this.curveEnabled) this.renderer?.setBrush(this.brush);
   }
 
   setVoxelSizeMm(value: number): void {
@@ -760,9 +1028,7 @@ export class Editor {
     this.locked = false;
     this.raytrace = null;
     this.raytraceBackend = null;
-    this.renderer?.setWorld(created.world);
-    this.renderer?.setMaterials(created.materials);
-    this.renderer?.refreshAll();
+    this.refreshScene();
     this.flash('已新建工程');
     this.schedule();
   }
@@ -775,9 +1041,7 @@ export class Editor {
     this.resetProjectHistory();
     this.raytrace = null;
     this.raytraceBackend = null;
-    this.renderer?.setWorld(created.world);
-    this.renderer?.setMaterials(created.materials);
-    this.renderer?.refreshAll();
+    this.refreshScene();
     this.flash('已载入演示场景');
     this.schedule();
   }
@@ -791,9 +1055,7 @@ export class Editor {
     this.project = parsed;
     this.resetProjectHistory();
     this.hovered = null;
-    this.renderer?.setWorld(parsed.world);
-    this.renderer?.setMaterials(parsed.materials);
-    this.renderer?.refreshAll();
+    this.refreshScene();
     this.flash(`已打开 ${parsed.name}`);
     this.schedule();
   }
@@ -802,6 +1064,14 @@ export class Editor {
     this.history = new History(HISTORY_LIMIT);
     this.stroke = null;
     this.lastBefore.clear();
+    this.setSceneMarkers(this.project.markers ?? EMPTY_MARKERS);
+    this.markerTool = null;
+    this.curveEnabled = false;
+    this.curveMode = 'linear';
+    this.curveRadius = 0;
+    this.curvePoints = [];
+    this.curveCache = null;
+    this.renderer?.setMarkerTool(null);
     this.captureNext = false;
     this.recordTimelapse = false;
   }
@@ -845,7 +1115,7 @@ export class Editor {
   /** Writes one snapshot now. Returns the entry, or null when storage refused. */
   runAutosave(): AutosaveEntry | null {
     if (!this.autosaveEnabled) return null;
-    if (this.project.world.voxelCount === 0) return null;
+    if (this.project.world.voxelCount === 0 && this.markerCells.size === 0) return null;
     const storage = autosaveStorage();
     if (!storage) {
       this.autosaveError = '当前环境不支持本地存储，自动保存不可用';
@@ -888,9 +1158,7 @@ export class Editor {
       this.project = parsed;
       this.resetProjectHistory();
       this.hovered = null;
-      this.renderer?.setWorld(parsed.world);
-      this.renderer?.setMaterials(parsed.materials);
-      this.renderer?.refreshAll();
+      this.refreshScene();
       this.flash(`已恢复到 ${parsed.name} 的快照`);
       this.schedule();
       return true;

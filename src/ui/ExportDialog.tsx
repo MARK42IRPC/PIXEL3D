@@ -3,7 +3,7 @@ import { editor } from '../editor/Editor';
 import { serializeProject, type ProjectData } from '../core/serialize';
 import { exportGlb } from '../core/export/glb';
 import { exportStl } from '../core/export/stl';
-import { formatSplitFilename, splitProjectByIslands } from '../core/export/splitIslands';
+import { assertMarkerExportIsland, formatSplitFilename, splitProjectByIslands } from '../core/export/splitIslands';
 import { buildPrintReport, type PrintReport } from '../core/export/printReport';
 import {
   TEXTURE_COMPRESSION_OPTIONS,
@@ -11,6 +11,7 @@ import {
   type TextureCompression,
 } from '../core/export/textureEncoding';
 import { materialHasRandomization } from '../core/materials';
+import { getExportOrigin } from '../core/markers';
 import { AUTOSAVE_SLOTS, formatAutosaveTime } from '../core/autosave';
 import { bakeRaytracedSurface, type BakeOptions, type BakeProgress } from '../render/raytrace/bake';
 import { exportBakedGlbAsync, BakeExportError } from '../render/raytrace/bakeClient';
@@ -21,6 +22,16 @@ import { frameFileName } from '../core/timelapse';
 type ExportKind = 'glb' | 'baked-glb' | 'stl' | 'project';
 
 export function ExportDialog({ onClose }: { onClose(): void }) {
+  return (
+    <div className="panel-backdrop" onMouseDown={onClose}>
+      <div className="panel export-panel" onMouseDown={(event) => event.stopPropagation()}>
+        <ExportPage onClose={onClose} />
+      </div>
+    </div>
+  );
+}
+
+export function ExportPage({ onClose }: { onClose?(): void } = {}) {
   const state = useEditor();
   const [mmPerVoxel, setMmPerVoxel] = useState(state.voxelSizeMm);
   const [bakeResolution, setBakeResolution] = useState(8);
@@ -65,6 +76,11 @@ export function ExportDialog({ onClose }: { onClose(): void }) {
   };
   const [printReport, setPrintReport] = useState<PrintReport | null>(null);
   const snappedBevelPercent = snapBevelPercent(edgeBevelPercent, bakeResolution);
+  const { markers } = state;
+  const exportOrigin = getExportOrigin(markers);
+  const hasVoxels = state.voxelCount > 0;
+  const hasMarkers = !!markers.origin || markers.empties.length > 0;
+  const splitEnabled = hasVoxels && splitIslands && !hasMarkers;
   const islandCount = useMemo(
     () => splitProjectByIslands({
       name: state.projectName,
@@ -73,8 +89,9 @@ export function ExportDialog({ onClose }: { onClose(): void }) {
       hotbar: state.hotbar,
       world: editor.world,
     }).length,
-    [state.voxelCount, state.projectName, state.materials, state.hotbar, mmPerVoxel],
+    [state.voxelCount, state.historyDepth, state.projectName, state.materials, state.hotbar, mmPerVoxel, markers],
   );
+  const canExportModel = hasVoxels && (!hasMarkers || islandCount === 1);
 
   // Autosave entries live in localStorage, which this dialog only reads on
   // open; refresh so the list is never a stale snapshot from mount time.
@@ -89,9 +106,11 @@ export function ExportDialog({ onClose }: { onClose(): void }) {
     materials: state.materials,
     hotbar: state.hotbar,
     world: editor.world,
+    markers,
   });
 
   const download = async (kind: ExportKind) => {
+    if (!canExportModel && kind !== 'project') return;
     setBusy(true);
     setReport(null);
     setBakeProgress(null);
@@ -101,7 +120,8 @@ export function ExportDialog({ onClose }: { onClose(): void }) {
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
       const safeName = (state.projectName || 'pixel3d').replace(/[\\/:*?"<>|]+/g, '_');
       const data = project();
-      if (splitIslands) {
+      if (kind !== 'project') assertMarkerExportIsland(data);
+      if (splitEnabled) {
         const parts = splitProjectByIslands(data);
         if (parts.length === 0) throw new Error('场景里还没有体素，无法拆件导出');
         const exportedNames: string[] = [];
@@ -268,12 +288,11 @@ export function ExportDialog({ onClose }: { onClose(): void }) {
   };
 
   return (
-    <div className="panel-backdrop" onMouseDown={onClose}>
-      <div className="panel export-panel" onMouseDown={(event) => event.stopPropagation()}>
-        <header className="panel-header">
+    <>
+        <header className={onClose ? 'panel-header' : 'menu-export-header'}>
           <div>
-            <h2>导出 / EXPORT</h2>
-            <p>GLB 携带 PBR 材质；STL 仅保留外表用于打印；工程 JSON 可再次导入编辑。</p>
+            <h2>{onClose ? '导出 / EXPORT' : '工程与导出'}</h2>
+            {onClose && <p>GLB 携带 PBR 材质；STL 仅保留外表用于打印；工程 JSON 可再次导入编辑。</p>}
           </div>
           <div className="panel-header-actions">
             <label className="file-button import-button" title="打开 .pixel3d.json 工程">
@@ -289,37 +308,44 @@ export function ExportDialog({ onClose }: { onClose(): void }) {
                 }}
               />
             </label>
-            <button type="button" className="icon-button" aria-label="关闭" onClick={onClose}>✕</button>
+            {onClose && <button type="button" className="icon-button" aria-label="关闭" onClick={onClose}>✕</button>}
           </div>
         </header>
 
         <div className="export-scroll">
+          <div className="export-marker-summary" aria-label="导出标记">
+            <span>{markers.origin ? '导出原点' : '默认 GLB 原点'} <code className="mono">{exportOrigin.join(', ')}</code></span>
+            <span>空对象 <strong className="mono">{markers.empties.length}</strong></span>
+            {hasMarkers && islandCount !== 1 && <span className="export-island-warning" role="status">
+              含场景标记的模型必须恰好有一个六面连通的体素孤岛；当前 {islandCount} 个。
+            </span>}
+          </div>
           <div className="export-grid">
           <ExportCard
             title="GLB"
             subtitle="glTF 2.0 / BINARY"
-            bullets={['PBR 因子材质', '含顶点 AO', '共面拓扑合并', 'Blender / Unity / three.js']}
+            bullets={['PBR 因子材质', '含顶点 AO', '共面拓扑合并', '保留空对象节点']}
             onClick={() => void download('glb')}
-            disabled={busy}
+            disabled={busy || !canExportModel}
           />
           <ExportCard
             title="GLB · 光追烘焙"
             subtitle="LIGHTMAP / PBR"
             bullets={['自身发光 + 直接光 + 多次反弹', '基础色 × AO / PBR 含 SSS / 法线', '锐边 UV 孤岛 · 4px 出血', '黑环境 · WebGPU 逐像素光追', '四张命名贴图 · 压缩可选 · 后台进度']}
             onClick={() => void download('baked-glb')}
-            disabled={busy}
+            disabled={busy || !canExportModel}
           />
           <ExportCard
             title="STL"
             subtitle="BINARY / Z-UP"
             bullets={['毫米单位', '仅暴露面', '切片器直接可用']}
             onClick={() => void download('stl')}
-            disabled={busy}
+            disabled={busy || !canExportModel}
           />
           <ExportCard
             title="工程 JSON"
             subtitle=".PIXEL3D.JSON"
-            bullets={['体素与材质', '快捷栏绑定', '可再次打开']}
+            bullets={['体素、材质与场景标记', '快捷栏绑定', '可再次打开']}
             onClick={() => void download('project')}
             disabled={busy}
           />
@@ -328,7 +354,19 @@ export function ExportDialog({ onClose }: { onClose(): void }) {
           <div className="export-options">
             <section className="export-option-group timelapse-options">
               <h3 className="section-title">延时摄影</h3>
-              <p className="section-note">当前工程有 {state.timelapse.count} 帧。用顶栏「录帧」持续抓帧，或用「下一帧」只拍下一次有效编辑。工程 JSON 包含已保存的帧。</p>
+              <div className="autosave-head">
+                <button type="button" className={`settings-toggle${state.timelapse.recording ? ' active' : ''}`}
+                  aria-label="连续录帧" aria-pressed={state.timelapse.recording}
+                  title="每次有效编辑后抓帧" onClick={() => editor.toggleTimelapseRecording()}>
+                  {state.timelapse.recording ? '录帧中' : '连续录帧'}
+                </button>
+                <button type="button" className={`settings-toggle${state.timelapse.next ? ' active' : ''}`}
+                  aria-label="仅抓下一帧" aria-pressed={state.timelapse.next}
+                  title="仅在下一次有效编辑后抓帧" onClick={() => editor.toggleNextTimelapseFrame()}>
+                  {state.timelapse.next ? '等待下一帧' : '下一帧'}
+                </button>
+              </div>
+              <p className="section-note">当前工程有 {state.timelapse.count} 帧。工程 JSON 包含已保存的帧。</p>
               {frames.length > 0 && (
                 <>
                   <label className="field inline">
@@ -441,17 +479,17 @@ export function ExportDialog({ onClose }: { onClose(): void }) {
                 <span className="inline-input">
                   <button
                     type="button"
-                    className={`settings-toggle${splitIslands ? ' active' : ''}`}
-                    aria-pressed={splitIslands}
-                    disabled={busy}
+                    className={`settings-toggle${splitEnabled ? ' active' : ''}`}
+                    aria-pressed={splitEnabled}
+                    disabled={busy || !hasVoxels || hasMarkers}
                     onClick={() => setSplitIslands((value) => !value)}
                   >
-                    {splitIslands ? '按孤岛自动拆件' : '整体导出'}
+                    {splitEnabled ? '按孤岛自动拆件' : '整体导出'}
                   </button>
-                  <code>{islandCount > 0 ? `当前 ${islandCount} 个孤岛` : '空场景'}</code>
+                  <code>{islandCount > 0 ? `当前 ${islandCount} 个孤岛` : '没有体素'}</code>
                 </span>
               </label>
-              <p className="section-note">开启后会先按 6 邻接连通体分离每个孤岛模型，再逐件执行表面或光追烘焙，并按序号（-01、-02…）保留世界坐标分别导出。</p>
+              <p className="section-note">{hasMarkers ? '含场景标记的模型仅支持单孤岛整体导出。' : '按六面连通的体素孤岛分别导出（-01、-02…）。'}</p>
             </section>
 
             <section className="export-option-group">
@@ -553,7 +591,7 @@ export function ExportDialog({ onClose }: { onClose(): void }) {
             <button type="button" className="small-button" onClick={() => abortRef.current?.abort()}>取消烘焙</button>
           </div>
         )}
-        {!busy && retryBake && <button type="button" className="small-button" onClick={() => void download('baked-glb')}>增加采样重试（上限 {sampleLimit.toLocaleString()} spp / {depthLimit} 次路径深度）</button>}
+        {!busy && hasVoxels && retryBake && <button type="button" className="small-button" onClick={() => void download('baked-glb')}>增加采样重试（上限 {sampleLimit.toLocaleString()} spp / {depthLimit} 次路径深度）</button>}
         <div className="export-report mono">{report ?? '> 等待导出指令'}</div>
         {printReport && printReport.issues.length > 0 && (
           <ul className="print-issues">
@@ -573,8 +611,7 @@ export function ExportDialog({ onClose }: { onClose(): void }) {
             清空新建
           </button>
         </footer>
-      </div>
-    </div>
+    </>
   );
 }
 
