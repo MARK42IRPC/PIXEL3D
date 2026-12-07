@@ -11,13 +11,18 @@ import {
 import { VoxelWorld } from './voxelWorld';
 import { readTimelapse, type TimelapseFrame } from './timelapse';
 import {
+  isMarkerAnchor,
   isMarkerCell,
   isMarkerRotation,
+  isMirrorFacing,
   markerCellKey,
   normalizeEmptyMarkerName,
   snapMarkerForward,
+  type Connectivity,
   type EmptyMarker,
+  type GridCenterMode,
   type MarkerCell,
+  type MirrorFacing,
   type SceneMarkers,
 } from './markers';
 
@@ -26,6 +31,10 @@ export const PROJECT_VERSION = 1;
 
 export interface ProjectSettings {
   voxelSizeMm: number;
+  connectivity?: Connectivity;
+  symmetryMode?: GridCenterMode;
+  originMode?: GridCenterMode;
+  mirrorFacing?: MirrorFacing;
 }
 
 export interface ProjectFile {
@@ -73,9 +82,16 @@ export function serializeProject(data: ProjectData): ProjectFile {
     ...(data.timelapse?.length ? { timelapse: data.timelapse.slice() } : {}),
     ...(data.markers ? { markers: {
       origin: data.markers.origin ? [...data.markers.origin] : null,
-      empties: data.markers.empties.map(({ name, cell, forward, rotation }) => ({
+      ...(data.markers.mirrorOrigin === undefined ? {} : {
+        mirrorOrigin: data.markers.mirrorOrigin ? [...data.markers.mirrorOrigin] : null,
+      }),
+      ...(data.markers.mirrorOrigin && data.markers.mirrorForward ? {
+        mirrorForward: [...data.markers.mirrorForward],
+      } : {}),
+      empties: data.markers.empties.map(({ name, cell, forward, rotation, anchor }) => ({
         name, cell: [...cell], forward: [...forward],
         ...(rotation === undefined ? {} : { rotation: [...rotation] }),
+        ...(anchor === undefined ? {} : { anchor: [...anchor] }),
       })),
     } } : {}),
   };
@@ -139,37 +155,47 @@ export function parseProject(input: unknown): ProjectData {
       : 1;
 
   const timelapse = readTimelapse(file.timelapse);
-  const markers = file.markers === undefined ? undefined : parseMarkers(file.markers, world);
+  const markers = file.markers === undefined ? undefined : parseMarkers(file.markers);
+  const settings: ProjectSettings = { voxelSizeMm };
+  const { connectivity, symmetryMode, originMode, mirrorFacing } = file.settings ?? {};
+  if (connectivity === 'faces' || connectivity === 'edges' || connectivity === 'floating') settings.connectivity = connectivity;
+  if (symmetryMode === 'odd' || symmetryMode === 'even') settings.symmetryMode = symmetryMode;
+  if (originMode === 'odd' || originMode === 'even') settings.originMode = originMode;
+  if (isMirrorFacing(mirrorFacing)) settings.mirrorFacing = mirrorFacing;
   return {
-    name, settings: { voxelSizeMm }, materials, hotbar, world,
+    name, settings, materials, hotbar, world,
     ...(timelapse?.length ? { timelapse } : {}),
     ...(markers ? { markers } : {}),
   };
 }
 
-function parseMarkers(input: unknown, world: VoxelWorld): SceneMarkers {
+function parseMarkers(input: unknown): SceneMarkers {
   if (!input || typeof input !== 'object') throw new Error('场景标记格式无效');
-  const { origin, empties } = input as Partial<SceneMarkers>;
+  const { origin, mirrorOrigin, mirrorForward, empties } = input as Partial<SceneMarkers>;
   if ((origin !== null && !isMarkerCell(origin)) || !Array.isArray(empties)) {
     throw new Error('场景标记格式无效');
   }
+  if (mirrorForward !== undefined && !isMarkerCell(mirrorForward)) throw new Error('镜像标记方向无效');
   const cells = new Set<string>();
   const names = new Set<string>();
   function readCell(cell: unknown): MarkerCell {
     if (!isMarkerCell(cell)) throw new Error('标记坐标必须为整数');
     const key = markerCellKey(...cell);
-    if (cells.has(key) || world.get(...cell) !== 0) throw new Error('标记与其他标记或体素重叠');
+    if (cells.has(key)) throw new Error('场景标记不能占用同一格');
     cells.add(key);
     return [...cell];
   }
   return {
     origin: origin === null ? null : readCell(origin),
+    ...(mirrorOrigin === undefined ? {} : { mirrorOrigin: mirrorOrigin === null ? null : readCell(mirrorOrigin) }),
+    ...(mirrorOrigin && mirrorForward ? { mirrorForward: snapMarkerForward(mirrorForward) } : {}),
     empties: Array.from(empties, (empty: Partial<EmptyMarker> | null): EmptyMarker => {
       if (!empty || typeof empty.name !== 'string' || !Array.isArray(empty.forward)
         || empty.forward.length !== 3 || ![...empty.forward].every(Number.isFinite)) {
         throw new Error('空物体标记格式无效');
       }
-      const { rotation } = empty;
+      const { rotation, anchor } = empty;
+      if (anchor !== undefined && !isMarkerAnchor(anchor)) throw new Error('空物体锚点必须为三个 -1、0 或 1');
       if (rotation !== undefined && !isMarkerRotation(rotation)) throw new Error('空物体标记旋转必须为三个有限数字');
       const name = normalizeEmptyMarkerName(empty.name);
       if (!name || names.has(name)) throw new Error('空物体标记名称为空或重复');
@@ -177,6 +203,7 @@ function parseMarkers(input: unknown, world: VoxelWorld): SceneMarkers {
       return {
         name, cell: readCell(empty.cell), forward: snapMarkerForward(empty.forward),
         ...(rotation === undefined ? {} : { rotation: [...rotation] }),
+        ...(anchor === undefined ? {} : { anchor: [...anchor] }),
       };
     }),
   };

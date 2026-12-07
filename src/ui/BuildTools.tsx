@@ -14,12 +14,12 @@ import {
   type BrushSign,
 } from '../core/brush';
 import { CURVE_MAX_POINTS, CURVE_MAX_RADIUS, CURVE_MODES, type CurveMode } from '../core/curve';
-import { normalizeEmptyMarkerName, type MarkerCell, type MarkerTool } from '../core/markers';
-
-const MARKER_TOOLS = ['empty', 'origin'] as const;
+import { MAX_KERNEL_RADIUS, MAX_OFFSET_DISTANCE, OFFSET_DIRECTIONS, type RandomPlacementSettings } from '../core/randomPlacement';
+import { MARKER_TOOLS, normalizeEmptyMarkerName, type EmptyMarker, type MarkerCell, type MarkerTool } from '../core/markers';
 export const MARKER_TOOL_LABELS: Record<MarkerTool, string> = {
   empty: '空对象',
   origin: '原点方块',
+  mirror: '镜像原点',
 };
 
 const PRESETS: Record<BrushShape, number[]> = {
@@ -39,6 +39,7 @@ const CURVE_LABELS: Record<CurveMode, string> = {
 const DIAGRAMS: Record<BrushShape | 'curve' | CurveMode | MarkerTool, string> = {
   empty: 'M20 5 32 16 20 27 8 16 20 5Zm0 0v22M8 16h24m0 0 5-4m-5 4 5 4',
   origin: 'M20 6 29 11v10l-9 5-9-5V11l9-5Zm-9 5 9 5 9-5m-9 5v10m0-20V2m9 19 7 4m-25-4-7 4',
+  mirror: 'M20 3v26M15 7 5 16l10 9V7Zm10 0 10 9-10 9V7Z',
   single: 'M20 9 26 12.5v7L20 23l-6-3.5v-7L20 9Zm-6 3.5 6 3.5 6-3.5M20 16v7',
   line: 'M5 19 29 5l6 3.5v7L11 29l-6-3.5V19Zm0 0 6 3.5L35 8.5M11 22.5V29m6-10v7m6-10.5v7m6-10.5v7',
   plane: 'm3 16 17-10 17 10-17 10L3 16Zm6-3.5 17 10m-11-13L32 19.5M9 19.5l17-10m-11 13 17-10',
@@ -50,9 +51,9 @@ const DIAGRAMS: Record<BrushShape | 'curve' | CurveMode | MarkerTool, string> = 
   'catmull-rom': 'M4 24Q9 24 14 10t11 5 11 8M4 22v4m32-5v4',
 };
 
-function ToolDiagram({ kind }: { kind: keyof typeof DIAGRAMS }) {
+export function ToolDiagram({ kind }: { kind: keyof typeof DIAGRAMS }) {
   return (
-    <svg className="brush-diagram" aria-hidden="true" viewBox="0 0 40 32">
+    <svg className={`brush-diagram${kind === 'mirror' ? ' marker-mirror' : ''}`} aria-hidden="true" viewBox="0 0 40 32">
       <path d={DIAGRAMS[kind]} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
     </svg>
   );
@@ -68,10 +69,10 @@ export function ToolReadout() {
   if (markerTool) {
     return (
       <div className="tool-readout">
-        <span className="tool-chip">{MARKER_TOOL_LABELS[markerTool]}</span>
+        <span className={`tool-chip${markerTool === 'mirror' ? ' marker-mirror' : ''}`}>{MARKER_TOOL_LABELS[markerTool]}</span>
         <span className="tool-chip">{markerTool === 'empty'
           ? <><strong>{markers.empties.length}</strong> 个空对象</>
-          : markers.origin?.join(', ') ?? '未放置'}</span>
+          : (markerTool === 'mirror' ? markers.mirrorOrigin : markers.origin)?.join(', ') ?? '未放置'}</span>
       </div>
     );
   }
@@ -116,7 +117,7 @@ export function BrushSizePanel() {
   );
 }
 
-export function BuildTools() {
+export function BuildTools({ onEditMarker }: { onEditMarker?(marker: EmptyMarker): void } = {}) {
   const state = useEditor();
   const { brush, curve, markers, markerTool } = state;
   const limit = brushSizeLimit(brush.shape);
@@ -155,7 +156,6 @@ export function BuildTools() {
           {MARKER_TOOLS.map((tool) => (
             <button key={tool} type="button" className={`brush-option${markerTool === tool ? ' is-active' : ''}`}
               aria-pressed={markerTool === tool} onClick={() => {
-                if (curve.enabled) editor.setCurvePlacement(false);
                 editor.setMarkerTool(tool);
               }}>
               <ToolDiagram kind={tool} />
@@ -213,8 +213,9 @@ export function BuildTools() {
           </section>
         </>
       )}
+      {!markerTool && <RandomPlacementParameters settings={state.randomPlacement} />}
       {!markerTool && !curve.enabled && <footer className="brush-footer">笔刷覆盖 <strong>{state.brushCells.toLocaleString()} 格</strong></footer>}
-      {(markerTool || markers.origin || markers.empties.length > 0) && (
+      {(markerTool || markers.origin || markers.mirrorOrigin || markers.empties.length > 0) && (
         <section className="brush-section">
           <div className="brush-section-head">
             <h3 className="brush-section-title">场景标记</h3>
@@ -224,11 +225,16 @@ export function BuildTools() {
             <span>原点方块</span>
             <code className="mono">{markers.origin?.join(', ') ?? '未放置'}</code>
           </div>
+          <div className="marker-origin-row">
+            <span className="marker-mirror">镜像原点</span>
+            <code className="mono">{markers.mirrorOrigin?.join(', ') ?? '未放置'}</code>
+          </div>
           {markers.empties.length > 0 && (
             <ul className="marker-list" aria-label="空对象">
-              {markers.empties.map(({ name, cell }) => (
-                <li key={cell.join(',')}>
-                  <EmptyMarkerName key={name} name={name} cell={cell} />
+              {markers.empties.map((marker) => (
+                <li key={marker.cell.join(',')}>
+                  <EmptyMarkerName key={marker.name} name={marker.name} cell={marker.cell}
+                    onEdit={onEditMarker ? () => onEditMarker(marker) : undefined} />
                 </li>
               ))}
             </ul>
@@ -239,7 +245,7 @@ export function BuildTools() {
   );
 }
 
-function EmptyMarkerName({ name, cell }: { name: string; cell: MarkerCell }) {
+function EmptyMarkerName({ name, cell, onEdit }: { name: string; cell: MarkerCell; onEdit?(): void }) {
   const [draft, setDraft] = useState(name);
   const [rejected, setRejected] = useState(false);
   const coordinates = cell.join(', ');
@@ -254,6 +260,7 @@ function EmptyMarkerName({ name, cell }: { name: string; cell: MarkerCell }) {
       <input type="text" aria-label={`空对象名称 (${coordinates})`} aria-invalid={rejected || undefined}
         value={draft} onChange={(event) => { setDraft(event.target.value); setRejected(false); }} />
       <button type="submit" className="small-button" disabled={!canRename}>改名</button>
+      {onEdit && <button type="button" className="small-button" aria-label={`编辑空对象 ${name}`} onClick={onEdit}>编辑</button>}
       {rejected && <span className="marker-name-error" role="status">名称无效或已被使用</span>}
     </form>
   );
@@ -297,7 +304,43 @@ function CurveParameters({ curve }: { curve: ReturnType<typeof useEditor>['curve
   );
 }
 
-function NumberSlider({ label, min, max, value, onChange }: {
+function RandomPlacementParameters({ settings }: { settings: RandomPlacementSettings }) {
+  return (
+    <section className="brush-section" aria-label="随机化偏移放置">
+      <div className="brush-section-head">
+        <label className="brush-section-title">
+          <input type="checkbox" checked={settings.enabled}
+            onChange={(event) => editor.setRandomPlacement({ enabled: event.target.checked })} />
+          随机化偏移放置
+        </label>
+      </div>
+      {settings.enabled && <>
+        <label className="brush-section-note" htmlFor="random-kernel-radius">随机核半径（格）</label>
+        <NumberSlider id="random-kernel-radius" label="随机核半径" min={0} max={MAX_KERNEL_RADIUS}
+          value={settings.kernelRadius} onChange={(kernelRadius) => editor.setRandomPlacement({ kernelRadius })} />
+        <label className="brush-section-note" htmlFor="random-offset-distance">随机化距离（格）</label>
+        <NumberSlider id="random-offset-distance" label="随机化距离" min={0} max={MAX_OFFSET_DISTANCE}
+          value={settings.distance} onChange={(distance) => editor.setRandomPlacement({ distance })} />
+        <label className="brush-section-note" htmlFor="random-offset-probability">随机概率（%）</label>
+        <NumberSlider id="random-offset-probability" label="随机概率" min={0} max={100}
+          value={settings.probability} onChange={(probability) => editor.setRandomPlacement({ probability })} />
+        <div className="brush-section-head">
+          <label className="brush-section-note" htmlFor="random-offset-direction">锁定随机轴</label>
+          <select id="random-offset-direction" className="brush-option" value={settings.direction ?? ''} onChange={(event) => {
+            const direction = OFFSET_DIRECTIONS.find((value) => value === event.target.value) ?? null;
+            editor.setRandomPlacement({ direction });
+          }}>
+            <option value="">不限方向</option>
+            {OFFSET_DIRECTIONS.map((direction) => <option key={direction} value={direction}>{direction.toUpperCase()}</option>)}
+          </select>
+        </div>
+      </>}
+    </section>
+  );
+}
+
+function NumberSlider({ id, label, min, max, value, onChange }: {
+  id?: string;
   label: string;
   min: number;
   max: number;
@@ -307,7 +350,7 @@ function NumberSlider({ label, min, max, value, onChange }: {
   return (
     <div className="brush-size-row">
       <button type="button" className="icon-button" aria-label={`减小${label}`} disabled={value <= min} onClick={() => onChange(value - 1)}>−</button>
-      <input className="brush-slider" aria-label={label} type="range" min={min} max={max} step={1} value={value}
+      <input id={id} className="brush-slider" aria-label={label} type="range" min={min} max={max} step={1} value={value}
         onChange={(event) => onChange(Number(event.target.value))} />
       <button type="button" className="icon-button" aria-label={`增大${label}`} disabled={value >= max} onClick={() => onChange(value + 1)}>+</button>
       <output className="brush-size-value mono">{value}</output>

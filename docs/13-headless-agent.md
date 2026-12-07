@@ -29,8 +29,10 @@ node tools/agent/cli.mjs verify --project $pond --file "$pond/exports/pond-lotus
 | `box`、`wedge`、`ellipsoid`、`cylinder`、`line`、`disc` | 基本与硬表面形体。`wedge` 生成斜坡/楔形装甲（支持 `invert` 倒置）；`cylinder`/`disc` 支持 `innerRadius` 直接生成空心圆筒或星环而不破坏内部体素；`mode: "fill"` 只填空格。 |
 | `clear`、`flatten` | 清空区域，或清除指定高度以上体素并可设置顶层材质。 |
 | `repaint` | 给区域内已有体素换材质。可用 `from` 指定原材质。 |
-| `copy`、`move`、`mirror` | 复制、移动或镜像已有体素。`copy` 支持 `count`（1–64）线性阵列；`offset` 是世界坐标位移。 |
+| `copy`、`move`、`mirror` | 复制、移动或镜像已有体素。`copy` 支持 `count`（1–64）线性阵列；`offset` 是世界坐标位移。`mirror` 沿选区盒中线将负半侧复制到正半侧，不受编辑器镜像原点或模式影响。 |
+| `setProjectSettings` | 修改指定的工程设置，保留未指定的项。 |
 | `setOrigin`、`clearOrigin` | 按 `cell` 设置或移动场景原点，或无参数清除原点。 |
+| `setMirrorOrigin`、`clearMirrorOrigin` | 按 `cell` 设置或移动编辑器镜像原点，或无参数清除镜像原点。 |
 | `placeEmpty`、`editEmpty`、`removeEmpty` | 按 `cell` 放置、修改或移除空物体标记。 |
 | `landscape`、`pond`、`path` | 铺地形和小径，或重新分级同批地形中的水柱。 |
 | `tree`、`bloom`、`pad`、`lilyCluster`、`rock`、`reeds`、`bush`、`flowers`、`mushroom` | 带种子的造型配方。可替换配方材质或用局部操作细修。 |
@@ -51,19 +53,23 @@ node tools/agent/cli.mjs verify --project $pond --file "$pond/exports/pond-lotus
 
 成功提交时会给上一版留快照。用 `history` 列表、`history --action undo` 返回上一个快照，或用 `history --action restore --step 3` 恢复指定快照。`inspect --palette` 查看调色板和用量，`inspect --islands` 列出每个 6 邻接孤岛的序号、体素数、包围盒与主材质，`inspect --profile 72,74` 查看纵列。`inspect --slice=0 --region 48,0,54,108,0,102` 查看有图例的局部水平切片。
 
-### 场景原点与空物体标记
+### 工程规则与场景标记
 
 ```json
 [
+  { "op": "setProjectSettings", "connectivity": "edges", "symmetryMode": "even", "originMode": "odd" },
   { "op": "setOrigin", "cell": [0, -1, 0] },
-  { "op": "placeEmpty", "cell": [2, 1, 0], "name": "Socket", "forward": [1, 0, 0] },
+  { "op": "setMirrorOrigin", "cell": [0, 0, 0] },
+  { "op": "placeEmpty", "cell": [2, 1, 0], "name": "Socket", "forward": [1, 0, 0], "anchor": [1, 0, 0] },
   { "op": "editEmpty", "cell": [2, 1, 0], "name": "Socket A", "rotation": [0, 15.5, -90] }
 ]
 ```
 
-`cell` 是标记所在的整数格；标记位置在格中心。`placeEmpty` 省略 `name` 会自动使用可用的 `Empty N`；名称去掉首尾空白后必须唯一（最多 64 字符）。`forward` 是带符号的单位坐标轴，默认为 `[0,0,1]`。`rotation` 是三个有限的局部 XYZ 角度（度），在前向基础姿态上叠加；省略时放置不加局部旋转，编辑则保留原值。`editEmpty` 至少提供 `name` 或 `rotation`，用 `[0,0,0]` 重置局部旋转。`{"op":"removeEmpty","cell":[2,1,0]}` 移除对应的空物体，`{"op":"clearOrigin"}` 清除原点。
+`setProjectSettings` 至少提供一项：`voxelSizeMm`（大于 0 且不超过 100）、`connectivity`（`faces`、`edges`、`floating`）、`symmetryMode` 或 `originMode`（均为 `odd` 或 `even`）。`symmetryMode` 供编辑器定位镜像中心；`originMode` 决定导出原点位于格中心（`odd`）或格角（`even`）。设置会随工程保存，未指定项保持原值。CLI 批次中的显式体素写入不会自动镜像，也不要求与已有体素相连。`inspect --json` 的 `settings` 字段显示工程设置。
 
-标记不能与其他标记或体素重叠。任何冲突会使整个批次失败；`--protect` 不改变这条规则。体素区域操作不会移动或删除标记；`--fresh` 清除体素但保留标记。可用 `inspect --markers --json` 查看 `markers: { origin, empties }`，包含原点坐标（未设置时为 `null`）和各空物体的 `name`、`cell`、`forward` 及可选的 `rotation`。试运行会在 `apply --dry-run --json` 返回标记结果而不写入工程；已提交的标记修改可随批次一同撤销。
+`cell` 是标记所在的整数格。空物体的 `anchor` 分别按世界 X/Y/Z 轴取 `-1`、`0`、`1`，对应格的低端、中点、高端，默认 `[0,0,0]`。`placeEmpty` 省略 `name` 会自动使用可用的 `Empty N`；名称去掉首尾空白后必须唯一（最多 64 字符）。`forward` 是带符号的单位坐标轴，默认为 `[0,0,1]`。`rotation` 是三个有限的局部 XYZ 角度（度），在前向基础姿态上叠加。`editEmpty` 至少提供 `name`、`rotation` 或 `anchor` 之一，未指定项保持原值；用 `[0,0,0]` 重置旋转或锚点。`{"op":"removeEmpty","cell":[2,1,0]}` 移除对应的空物体；`clearOrigin` 和 `clearMirrorOrigin` 分别清除两种原点。
+
+标记可以与体素占用同一格，但不同标记必须占用不同的格。标记冲突会使整个批次失败；`--protect` 不改变这条规则。体素区域操作不会移动或删除标记；`--fresh` 清除体素但保留标记和工程规则。用 `inspect --markers --json` 查看 `markers: { origin, mirrorOrigin, empties }`，未设置的原点为 `null`。`apply --dry-run --json` 返回新的标记和设置而不写入工程；已提交的修改可随批次一同撤销。
 
 ## 预览和验收
 
@@ -75,9 +81,9 @@ node tools/agent/cli.mjs verify --project $pond --file "$pond/exports/pond-lotus
 
 ## PBR 导出
 
-`export --kind glb --texels 4` 生成嵌有无损基础色、自发光、金属度／粗糙度／次表面和切线法线图的 GLB。图集保留逐体素材质随机变化和 AO，采用运行时 PBR 光照。加 `--bake`（可配 `--samples`、`--bounces`、`--bevel`）会执行完整的 CPU 光追光照烘焙。`--no-atlas` 只用材质因子，去除逐体素随机变化以缩小文件。加上 `--split` 会先按 6 邻接连通体自动拆分为独立孤岛模型，再逐件烘焙并按序号（`-01`、`-02`…）导出（同样适用于 `stl` 和 `pixel3d`）。`export --kind stl` 可选择 `--mm` 比例。`verify` 用 Khronos 校验器和原生 Three.js GLTFLoader 检查输出。荷塘采用不透明的分层水色，GLB 将次表面数据保存在扩展和贴图中，运行时是否呈现此效果取决于加载器支持。
+`export --kind glb --texels 4` 生成嵌有无损基础色、自发光、金属度／粗糙度／次表面和切线法线图的 GLB。图集保留逐体素材质随机变化和 AO，采用运行时 PBR 光照。加 `--bake`（可配 `--samples`、`--bounces`、`--bevel`）会执行完整的 CPU 光追光照烘焙。`--no-atlas` 只用材质因子，去除逐体素随机变化以缩小文件。加上 `--split` 会按面邻接（`edges` 模式还包括边邻接）自动拆分为独立孤岛模型，再逐件烘焙并按序号（`-01`、`-02`…）导出（同样适用于 `stl` 和 `pixel3d`）。`export --kind stl` 可选择 `--mm` 比例。`verify` 用 Khronos 校验器和原生 Three.js GLTFLoader 检查输出。荷塘采用不透明的分层水色，GLB 将次表面数据保存在扩展和贴图中，运行时是否呈现此效果取决于加载器支持。
 
-存在场景原点或任一空物体标记时，GLB、STL 或 `--split` 导出要求体素恰好组成一个 6 邻接孤岛（仅含标记或有多个孤岛都会拒绝；标记不会连接体素）。保存工程和不带 `--split` 的 `export --kind pixel3d` 不受此限制。
+存在场景原点或任一空物体标记时，GLB、STL 或 `--split` 导出由工程连通规则决定：`faces`（默认）要求恰好一个面相连孤岛，`edges` 也接受共边相连（不含仅共角），`floating` 允许体素分离。三种模式均不允许仅含标记、没有体素的资产；标记本身不连接体素。仅有镜像原点时不触发此限制。保存工程和不带 `--split` 的 `export --kind pixel3d` 不受此限制。
 
 ## 实作反馈
 

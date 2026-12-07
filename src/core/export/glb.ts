@@ -1,6 +1,6 @@
 import { hexToLinear } from '../color';
 import { materialHasRandomization } from '../materials';
-import { getExportOrigin, markerCenter, resolveMarkerQuaternion } from '../markers';
+import { getEmptyMarkerPosition, getExportOrigin, resolveMarkerQuaternion } from '../markers';
 import type { ProjectData } from '../serialize';
 import { meshWorld } from '../mesher';
 import { encodePng } from './png';
@@ -88,9 +88,9 @@ export function exportGlb(
 ): ArrayBuffer {
   assertMarkerExportIsland(project);
   const sceneName = name || 'PIXEL3D';
-  const origin = getExportOrigin(project.markers);
+  const origin = getExportOrigin(project.markers, project.settings.originMode);
   const markerNodes = (project.markers?.empties ?? []).map((marker) => {
-    const [x, y, z] = markerCenter(marker.cell);
+    const [x, y, z] = getEmptyMarkerPosition(marker);
     return {
       name: marker.name,
       translation: [x - origin[0], y - origin[1], z - origin[2]],

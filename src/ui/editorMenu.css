@@ -1,3 +1,36 @@
+.mirror-diagonals .settings-row { margin-bottom: 6px; }
+.settings-checkboxes.mirror-diagonal-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.mirror-diagonal-grid .settings-check { justify-content: center; }
+.mirror-diagonals button[aria-pressed='true'] { border-color: var(--cyan); color: var(--cyan); }
+.mirror-preview { margin: 10px 0 0; border: 1px solid var(--line-strong); border-radius: 4px; overflow: hidden; }
+.mirror-preview figcaption, .mirror-preview-legend {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  padding: 7px 9px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.mirror-preview code, .mirror-preview output { color: var(--text); }
+.mirror-preview canvas { display: block; width: 100%; height: 164px; touch-action: none; cursor: grab; }
+.mirror-preview canvas:active { cursor: grabbing; }
+.mirror-preview-legend span::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-inline-end: 5px;
+  background: #ffab63;
+}
+.mirror-preview-legend span + span::before { background: #45d7c7; }
+.mirror-preview-unavailable { margin: 0; padding: 14px 9px; color: var(--muted); font-size: 12px; }
+
 .editor-menu-backdrop {
   padding: 20px;
   background: rgba(3, 7, 9, .68);
@@ -299,8 +332,9 @@
 .empty-marker-fields { display: grid; gap: 14px; padding: 16px 20px; }
 .empty-marker-fields fieldset { min-width: 0; margin: 0; border: 1px solid var(--line); }
 .empty-marker-fields legend { color: var(--muted); font-size: 12px; }
-.empty-marker-angles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.empty-marker-angles input { width: 100%; min-width: 0; }
+.empty-marker-axes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.empty-marker-axes :is(input, select) { width: 100%; min-width: 0; }
+.marker-mirror, .brush-diagram.marker-mirror, .tool-chip.marker-mirror { color: #aeefae; }
 .empty-marker-error, .export-island-warning { color: #ffc489; font-size: 12px; }
 .empty-marker-error { margin: 0; }
 .empty-marker-dialog .panel-footer { justify-content: flex-end; gap: 8px; }
@@ -328,7 +362,7 @@
 .menu-export-page .autosave-row { flex-wrap: wrap; }
 
 @media (min-width: 1000px) {
-  .menu-tools-page .brush-build-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .menu-tools-page .brush-build-grid { grid-template-columns: repeat(9, minmax(0, 1fr)); }
 }
 
 @media (max-width: 850px) {
@@ -363,6 +397,7 @@
   .menu-materials .material-editor { overflow: visible; }
   .menu-material-dock { gap: 6px; padding: 6px; }
   .menu-hotbar .hotbar-slot { height: 36px; }
+  .menu-tools-page .brush-build-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .menu-help-page .help-row { grid-template-columns: minmax(0, 45%) minmax(0, 1fr); }
 }
 

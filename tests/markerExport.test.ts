@@ -175,10 +175,11 @@ describe('marker exports', () => {
       expect(decodeGlb(readFileSync(output)).json.nodes[1].translation).toEqual([-1, 0, 0]);
       const applied = readFileSync(scenePath, 'utf8');
       expect(JSON.parse(applied).markers).toEqual(scene.markers);
-      expect(run('apply', '--op', place([0, 0, 0]))).toMatchObject({
-        status: 1, body: { ok: false, error: expect.stringContaining('不能覆盖场景标记') },
+      expect(run('apply', '--op', place([0, 0, 0]))).toMatchObject({ status: 0, body: { ok: true } });
+      expect(JSON.parse(readFileSync(scenePath, 'utf8')).markers).toEqual(scene.markers);
+      expect(run('export', '--kind', 'glb', '--out', output)).toMatchObject({
+        status: 1, body: { ok: false, error: expect.stringContaining('多个孤岛') },
       });
-      expect(readFileSync(scenePath, 'utf8')).toBe(applied);
     } finally {
       rmSync(parent, { recursive: true, force: true });
     }

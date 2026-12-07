@@ -1,7 +1,9 @@
 import { AIR, chunkCoord } from '../core/constants';
 import type { MaterialRandomization } from '../core/materials';
 import type { SceneMarkers } from '../core/markers';
-import { getAgentMarkers, isAgentMarkerCell, setAgentMarkers } from './markers';
+import { getAgentMarkers, setAgentMarkers } from './markers';
+import { getAgentSettings, setAgentSettings } from './project';
+import type { ProjectSettings } from '../core/serialize';
 import type { MaterialSeed } from './presets';
 import { VoxelWorld } from '../core/voxelWorld';
 import type { Box3, Vec3 } from './geometry';
@@ -47,7 +49,7 @@ const MATERIAL_NAME = /^.{1,64}$/u;
 const MAX_NEW_CHUNKS = 512;
 const MAX_BATCH_WRITES = 1_000_000;
 type VoxelChange = { x: number; y: number; z: number; before: number };
-type Snapshot = { voxels: VoxelChange[]; markers: SceneMarkers | undefined };
+type Snapshot = { voxels: VoxelChange[]; markers: SceneMarkers | undefined; settings: Readonly<ProjectSettings> };
 
 export class VoxelBuilder {
   readonly world: VoxelWorld;
@@ -207,7 +209,7 @@ export class VoxelBuilder {
   /** Starts recording previous values for a later rollback. */
   beginSnapshot(): void {
     if (this.snapshot) throw new Error('已有进行中的体素事务');
-    this.snapshot = { voxels: [], markers: getAgentMarkers(this.world) };
+    this.snapshot = { voxels: [], markers: getAgentMarkers(this.world), settings: getAgentSettings(this.world) };
   }
 
   beginBatchBudget(): () => void {
@@ -235,6 +237,7 @@ export class VoxelBuilder {
       if (this.world.set(item.x, item.y, item.z, item.before)) reverted += 1;
     }
     if (taken.markers !== getAgentMarkers(this.world)) setAgentMarkers(this.world, taken.markers);
+    if (taken.settings !== getAgentSettings(this.world)) setAgentSettings(this.world, taken.settings);
     return reverted;
   }
 
@@ -405,7 +408,6 @@ export class VoxelBuilder {
   }
 
   private store(x: number, y: number, z: number, id: number, before: number): void {
-    if (id !== AIR && isAgentMarkerCell(this.world, x, y, z)) throw new Error(`体素不能覆盖场景标记：[${x},${y},${z}]`);
     if (this.writesRemaining-- <= 0) throw new Error(`单批次最多写入 ${MAX_BATCH_WRITES} 格，请拆分批次`);
     if (id !== AIR && this.world.chunks.size >= this.chunkLimit && !this.world.getChunk(chunkCoord(x), chunkCoord(y), chunkCoord(z))) {
       throw new Error(`单批次最多新增 ${MAX_NEW_CHUNKS} 个 chunk`);

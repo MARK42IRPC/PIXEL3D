@@ -1,54 +1,56 @@
 import {
-  EMPTY_MARKERS, markerCellKey, nextEmptyMarkerName, normalizeEmptyMarkerName, sameMarkerCell,
+  EMPTY_MARKERS, hasMarkerAt, nextEmptyMarkerName, normalizeEmptyMarkerName, sameMarkerCell,
   type EmptyMarker, type MarkerCell, type SceneMarkers,
 } from '../core/markers';
 import type { VoxelWorld } from '../core/voxelWorld';
 
-interface MarkerState {
-  markers: SceneMarkers;
-  occupied: ReadonlySet<string>;
-}
-
-const worldMarkers = new WeakMap<VoxelWorld, MarkerState>();
+const worldMarkers = new WeakMap<VoxelWorld, SceneMarkers>();
 
 export function getAgentMarkers(world: VoxelWorld): SceneMarkers | undefined {
-  return worldMarkers.get(world)?.markers;
+  return worldMarkers.get(world);
 }
 
 export function setAgentMarkers(world: VoxelWorld, markers: SceneMarkers | undefined): void {
-  if (!markers) {
-    worldMarkers.delete(world);
-    return;
-  }
-  const occupied = new Set(markers.empties.map(({ cell }) => markerCellKey(...cell)));
-  if (markers.origin) occupied.add(markerCellKey(...markers.origin));
-  worldMarkers.set(world, { markers, occupied });
-}
-
-export function isAgentMarkerCell(world: VoxelWorld, x: number, y: number, z: number): boolean {
-  const state = worldMarkers.get(world);
-  return !!state?.occupied.size && state.occupied.has(markerCellKey(x, y, z));
+  if (markers) worldMarkers.set(world, markers);
+  else worldMarkers.delete(world);
 }
 
 export type MarkerOp =
   | { op: 'setOrigin'; cell: MarkerCell }
+  | { op: 'setMirrorOrigin'; cell: MarkerCell; forward?: MarkerCell }
   | { op: 'clearOrigin' }
-  | { op: 'placeEmpty'; cell: MarkerCell; name?: string; forward?: MarkerCell; rotation?: MarkerCell }
-  | { op: 'editEmpty'; cell: MarkerCell; name?: string; rotation?: MarkerCell }
+  | { op: 'clearMirrorOrigin' }
+  | { op: 'placeEmpty'; cell: MarkerCell; name?: string; forward?: MarkerCell; rotation?: MarkerCell; anchor?: EmptyMarker['anchor'] }
+  | { op: 'editEmpty'; cell: MarkerCell; name?: string; rotation?: MarkerCell; anchor?: EmptyMarker['anchor'] }
   | { op: 'removeEmpty'; cell: MarkerCell };
 
 export function applyMarkerOp(world: VoxelWorld, op: MarkerOp): void {
   const markers = getAgentMarkers(world) ?? EMPTY_MARKERS;
-  if (op.op === 'clearOrigin') {
-    if (markers.origin) setAgentMarkers(world, { ...markers, origin: null });
+  if (op.op === 'clearOrigin' || op.op === 'clearMirrorOrigin') {
+    if (op.op === 'clearOrigin' && markers.origin) setAgentMarkers(world, { ...markers, origin: null });
+    if (op.op === 'clearMirrorOrigin' && markers.mirrorOrigin) {
+      const { mirrorForward: _forward, ...remaining } = markers;
+      setAgentMarkers(world, { ...remaining, mirrorOrigin: null });
+    }
     return;
   }
-  if (op.op === 'setOrigin' || op.op === 'placeEmpty') {
+  if (op.op === 'setOrigin' || op.op === 'setMirrorOrigin' || op.op === 'placeEmpty') {
     const { cell } = op;
-    if (op.op === 'setOrigin' && sameMarkerCell(markers.origin, cell)) return;
-    if (world.get(...cell) !== 0 || isAgentMarkerCell(world, ...cell)) throw new Error(`标记与其他标记或体素重叠：[${cell}]`);
+    const key = op.op === 'setOrigin' ? 'origin' : 'mirrorOrigin';
+    if (op.op !== 'placeEmpty' && sameMarkerCell(markers[key], cell)) {
+      if (op.op === 'setMirrorOrigin' && op.forward && !sameMarkerCell(markers.mirrorForward, op.forward)) {
+        setAgentMarkers(world, { ...markers, mirrorForward: [...op.forward] });
+      }
+      return;
+    }
+    if (hasMarkerAt(markers, ...cell)) throw new Error(`标记与其他标记重叠：[${cell}]`);
     if (op.op === 'setOrigin') {
       setAgentMarkers(world, { ...markers, origin: [...cell] });
+      return;
+    }
+    if (op.op === 'setMirrorOrigin') {
+      const { mirrorForward: _forward, ...remaining } = markers;
+      setAgentMarkers(world, { ...remaining, mirrorOrigin: [...cell], ...(op.forward ? { mirrorForward: [...op.forward] } : {}) });
       return;
     }
     const names = new Set(markers.empties.map(({ name }) => name));
@@ -57,6 +59,7 @@ export function applyMarkerOp(world: VoxelWorld, op: MarkerOp): void {
     const empty: EmptyMarker = {
       name, cell: [...cell], forward: op.forward ? [...op.forward] : [0, 0, 1],
       ...(op.rotation === undefined ? {} : { rotation: [...op.rotation] }),
+      ...(op.anchor === undefined ? {} : { anchor: [...op.anchor] }),
     };
     setAgentMarkers(world, { ...markers, empties: [...markers.empties, empty] });
     return;
@@ -73,6 +76,7 @@ export function applyMarkerOp(world: VoxelWorld, op: MarkerOp): void {
     empties[index] = {
       ...empty, name,
       ...(op.rotation === undefined ? {} : { rotation: [...op.rotation] }),
+      ...(op.anchor === undefined ? {} : { anchor: [...op.anchor] }),
     };
   }
   setAgentMarkers(world, { ...markers, empties });

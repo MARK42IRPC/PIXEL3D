@@ -53,7 +53,12 @@ export function App() {
         return;
       }
       if (menuOpen) return;
-      const { curve, brush, cameraMode, markerTool, markers, hovered } = editor.getSnapshot();
+      if (event.code === 'KeyT' && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey) {
+        event.preventDefault();
+        if (!event.repeat) editor.toggleMarkerHotbar();
+        return;
+      }
+      const { curve, brush, cameraMode, markerTool, markerHotbar, markers, hovered } = editor.getSnapshot();
       if (event.code === 'KeyR' && !event.ctrlKey && !event.metaKey && !event.altKey) {
         if (event.repeat) return;
         if (hovered?.marker === 'empty') {
@@ -67,8 +72,10 @@ export function App() {
         if (!markerTool && !curve.enabled && brush.shape !== 'single') editor.cycleBrushAxis();
         return;
       }
-      if (/^Digit[1-9]$/.test(event.code)) {
-        editor.selectSlot(Number(event.code.slice(5)) - 1);
+      if (/^Digit[1-9]$/.test(event.code) && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        const index = Number(event.code.slice(5)) - 1;
+        if (markerHotbar) editor.selectMarkerSlot(index);
+        else editor.selectSlot(index);
       } else if (event.code === 'KeyF' && cameraMode === 'fly') {
         const hit = editor.pickCenter();
         if (hit?.material) editor.pickMaterial(hit.material);
@@ -118,14 +125,14 @@ export function App() {
         </>
       )}
       <MaterialPreview material={state.activeMaterial} hdri={state.hdri} hidden={overlayOpen} />
-      {menuOpen && <EditorMenu page={page} onPageChange={setPage} onClose={() => setMenuOpen(false)} />}
+      {menuOpen && <EditorMenu page={page} onPageChange={setPage} onClose={() => setMenuOpen(false)} onEditMarker={setEditedMarker} />}
       {editedMarker && <EmptyMarkerDialog marker={editedMarker} onClose={() => setEditedMarker(null)} />}
     </div>
   );
 }
 
 function ShortcutBar() {
-  const { locked, cameraMode, curve, brush, markerTool, hovered, canUndo, canRedo } = useEditor();
+  const { locked, cameraMode, curve, brush, markerTool, markerHotbar, hovered, canUndo, canRedo } = useEditor();
   const hints: [string, string][] = [['E', '菜单']];
   if (cameraMode === 'orbit') hints.push(['拖动', '环绕'], ['滚轮', '缩放']);
   else if (!locked) hints.push(['点击画面', '开始建造']);
@@ -144,11 +151,15 @@ function ShortcutBar() {
     if (hovered?.marker === 'empty') hints.push(['R', '编辑空物体']);
     hints.push(['F / 中键', '拾取'], ['Esc', '释放鼠标']);
   }
-  hints.push([locked ? '1–9 / 滚轮' : '1–9', '切换材质']);
+  hints.push([markerHotbar ? (locked ? '1–3 / 滚轮' : '1–3') : (locked ? '1–9 / 滚轮' : '1–9'),
+    markerHotbar ? '切换标定工具' : '切换材质']);
   if (canUndo) hints.push(['Ctrl+Z', '撤销']);
   if (canRedo) hints.push(['Ctrl+Shift+Z', '重做']);
   return (
     <div className="shortcut-bar" aria-label="当前快捷键">
+      <button type="button" className="hotbar-switch" aria-pressed={markerHotbar} onClick={() => editor.toggleMarkerHotbar()}>
+        <kbd>Ctrl+T</kbd> {markerHotbar ? '返回材质栏' : '标定工具栏'}
+      </button>
       {hints.map(([key, label]) => <span key={key}><kbd>{key}</kbd>{label}</span>)}
     </div>
   );

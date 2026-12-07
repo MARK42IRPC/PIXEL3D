@@ -1,5 +1,6 @@
-import { isMarkerCell, isMarkerRotation } from '../../core/markers';
+import { MIRROR_FACINGS, isMarkerAnchor, isMarkerCell, isMarkerRotation } from '../../core/markers';
 import { boxFrom, boxVolume, normalizeBox } from '../geometry';
+import { MAX_KERNEL_RADIUS, MAX_OFFSET_DISTANCE, OFFSET_DIRECTIONS } from '../../core/randomPlacement';
 import type { Op } from '../ops';
 
 export const MAX_OPS = 256;
@@ -52,7 +53,15 @@ const forward: Check = (value, path) => {
 const rotation: Check = (value, path) => {
   if (!isMarkerRotation(value)) fail(path, '需要 3 个有限的 XYZ 角度（度）');
 };
-const markerProps = { name: text(64), rotation };
+const anchor: Check = (value, path) => {
+  if (!isMarkerAnchor(value)) fail(path, '需要 3 个锚点分量（-1、0 或 1）');
+};
+const markerProps = { name: text(64), rotation, anchor };
+const projectSettings = {
+  voxelSizeMm: number(Number.MIN_VALUE, 100), connectivity: choice('faces', 'edges', 'floating'),
+  symmetryMode: choice('odd', 'even'), originMode: choice('odd', 'even'),
+  mirrorFacing: choice(...MIRROR_FACINGS),
+};
 const xz = list(coord, 2);
 const box = list(coord, 6);
 const local = list(int(-256, 512), 2);
@@ -83,13 +92,16 @@ const schemas: Record<Op['op'], [Fields, Fields?]> = {
   mirror: [{ box, axis: choice('x', 'z') }, protect],
   repaint: [{ box, mat }, { ...protect, from: mat }],
   copy: [{ box, offset: xyz }, { ...protect, count: int(1, 64) }], move: [{ box, offset: xyz }, protect],
+  setProjectSettings: [{}, projectSettings],
   setOrigin: [{ cell: markerCell }], clearOrigin: [{}],
+  setMirrorOrigin: [{ cell: markerCell }, { forward }], clearMirrorOrigin: [{}],
   placeEmpty: [{ cell: markerCell }, { ...markerProps, forward }],
   editEmpty: [{ cell: markerCell }, markerProps], removeEmpty: [{ cell: markerCell }],
   landscape: [{}, { params: landscape, origin: xyz, clip: box }],
   pond: [{}, { params: obj({}, { depth: int(1, 16), refill: bool, seed }) }],
   tree: [{ params: obj(at, { ...prop, height: int(3, 72), trunkRadius: positive(5), crown: positive(24), primaries: int(2, 8), airiness: unit,
-    barkMaterials: list(mat, 3), leafMaterials: list(mat, 4), splitAt: int(1, 72), lean: number(-0.65, 0.65), fill: unit }) }],
+    barkMaterials: list(mat, 3), leafMaterials: list(mat, 4), splitAt: int(1, 72), lean: number(-0.65, 0.65), fill: unit,
+    foliageOffset: obj({ kernelRadius: int(0, MAX_KERNEL_RADIUS), distance: int(0, MAX_OFFSET_DISTANCE), probability: int(0, 100), direction: choice(null, ...OFFSET_DIRECTIONS) }) }) }],
   bloom: [{ params: obj(at, { ...prop, stem: int(2, 16), radius: number(1.8, 16), layers: int(1, 3), petalScale: positive(2),
     materials: obj({}, { petal: mat, petalLight: mat, petalDeep: mat, core: mat, stem: mat }) }) }],
   pad: [{ params: obj(at, { ...prop, radius: number(1.6, 24), notchAngle: number(0, 6.28), cup: number(0, 1), material: mat, darkMaterial: mat, stem: bool }) }],
@@ -110,7 +122,8 @@ function work(op: Op, terrainArea: number): number {
     case 'clear': case 'flatten': case 'mirror': case 'repaint': return boxVolume(boxFrom(op.box));
     case 'copy': return (2 + (op.count ?? 1)) * boxVolume(boxFrom(op.box));
     case 'move': return 3 * boxVolume(boxFrom(op.box));
-    case 'setOrigin': case 'clearOrigin': case 'placeEmpty': case 'editEmpty': case 'removeEmpty': return 1;
+    case 'setProjectSettings': case 'setOrigin': case 'clearOrigin': case 'setMirrorOrigin': case 'clearMirrorOrigin':
+    case 'placeEmpty': case 'editEmpty': case 'removeEmpty': return 1;
     case 'line': return (span(op.from, op.to) + 1) * side(Math.max(op.radius, 0.5)) ** 3;
     case 'ellipsoid': return op.radii.reduce((n, r) => n * side(r * (1 + (op.noise ?? 0))), 1);
     case 'cylinder': return op.height * side(1 + Math.max(op.radius, op.topRadius ?? 0)) ** 2;
@@ -139,7 +152,10 @@ export function validateOp(value: unknown, terrainArea = 0): { op: Op; work: num
   const [required, optional] = schemas[name as Op['op']];
   object(value, name, { op: choice(name), ...required }, { ...optional, capture: bool, captureLabel: text(100) });
   const op = value as Op;
-  if (op.op === 'editEmpty' && op.name === undefined && op.rotation === undefined) fail('editEmpty', '需要 name 或 rotation');
+  if (op.op === 'editEmpty' && op.name === undefined && op.rotation === undefined && op.anchor === undefined) fail('editEmpty', '需要 name、rotation 或 anchor');
+  if (op.op === 'setProjectSettings' && Object.keys(projectSettings).every((key) => !Object.hasOwn(op, key))) {
+    fail('setProjectSettings', '需要至少一项工程设置');
+  }
   if (op.op === 'cylinder' && op.innerRadius !== undefined && op.innerRadius >= op.radius) fail('cylinder.innerRadius', '必须小于 radius');
   if (op.op === 'disc' && op.innerRadius !== undefined && op.innerRadius >= op.radius) fail('disc.innerRadius', '必须小于 radius');
   if (op.op === 'tree' && op.params.splitAt !== undefined && op.params.splitAt >= (op.params.height ?? 30)) fail('tree.params.splitAt', '必须小于 height');

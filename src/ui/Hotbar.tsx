@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { editor } from '../editor/Editor';
 import { useEditor } from './useEditor';
+import { MARKER_TOOLS } from '../core/markers';
+import { MARKER_TOOL_LABELS, ToolDiagram } from './BuildTools';
 
 export const MATERIAL_DRAG_TYPE = 'application/x-pixel3d-material';
 
@@ -8,6 +10,20 @@ export function Hotbar({ bindMaterialId }: { bindMaterialId?: number } = {}) {
   const state = useEditor();
   const [dropSlot, setDropSlot] = useState<number | null>(null);
   const binding = bindMaterialId !== undefined;
+  if (!binding && state.markerHotbar) {
+    return (
+      <div className="hotbar marker-hotbar" role="group" aria-label="标定工具快捷栏">
+        {MARKER_TOOLS.map((tool, index) => (
+          <button type="button" key={tool} className={`hotbar-slot${state.markerTool === tool ? ' active' : ''}`}
+            aria-pressed={state.markerTool === tool} aria-label={MARKER_TOOL_LABELS[tool]} title={`${index + 1} · ${MARKER_TOOL_LABELS[tool]}`}
+            onClick={() => editor.selectMarkerSlot(index)}>
+            <ToolDiagram kind={tool} />
+            <span className="slot-key">{index + 1}</span>
+          </button>
+        ))}
+      </div>
+    );
+  }
   return (
     <div className={`hotbar${binding ? ' menu-hotbar' : ''}`} role="group" aria-label={binding ? '绑定到快捷栏' : '快捷栏'}>
       {state.hotbar.slots.map((materialId, index) => {

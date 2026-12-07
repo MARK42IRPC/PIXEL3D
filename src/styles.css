@@ -3045,6 +3045,23 @@ kbd {
 }
 
 .shortcut-bar span { display: inline-flex; align-items: center; gap: 5px; }
+.hotbar-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 27px;
+  padding: 0 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.hotbar-switch:hover, .hotbar-switch:focus-visible, .hotbar-switch[aria-pressed='true'] {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+.marker-hotbar .brush-diagram { width: min(30px, 70%); height: 28px; }
 .shortcut-bar kbd, .menu-button kbd {
   color: var(--cyan);
   padding: 1px 4px;

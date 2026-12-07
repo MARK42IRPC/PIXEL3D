@@ -123,6 +123,45 @@ describe('curve placement in Editor', () => {
     expect(editor.world.get(3, 1, 4)).toBe(2);
   });
 
+  it.each(['single', 'line', 'plane', 'sphere', 'cube'] as const)('uses random placement for the %s brush', (shape) => {
+    editor.setBrushShape(shape);
+    editor.setBrushSize(3);
+    editor.setRandomPlacement({ enabled: true, probability: 100, direction: '+y', distance: 2 });
+    const preview = events.previewCells!(12, 10, 8, [1, 0, 0]);
+    expect(preview.length).toBeGreaterThan(0);
+    editor.setRandomPlacement({ enabled: false });
+    expect(preview).not.toEqual(events.previewCells!(12, 10, 8, [1, 0, 0]));
+    editor.setRandomPlacement({ enabled: true });
+    expect(events.previewCells!(12, 10, 8, [1, 0, 0])).toEqual(preview);
+    events.onEdit?.('place', 12, 10, 8, [1, 0, 0]);
+    events.onCommit?.();
+    expect(editor.world.voxelCount).toBe(preview.length);
+    for (const point of preview) expect(editor.world.get(...point)).toBe(editor.activeMaterial.id);
+    editor.undo();
+    expect(editor.world.voxelCount).toBe(0);
+  });
+
+  it('matches randomized mirrored curve preview and leaves removal unshifted', () => {
+    editor.setCurvePlacement(true);
+    editor.setMirrorAxis('x', true);
+    editor.setRandomPlacement({ enabled: true, probability: 100, direction: '+y', distance: 1 });
+    editor.appendCurvePoint([2, 5, 7]);
+    const preview = events.curvePreview!([4, 5, 7]).cells;
+    expect(preview).toHaveLength(6);
+    expect(preview.every(([, y]) => y === 6)).toBe(true);
+    expect(preview).toContainEqual([-4, 6, 7]);
+    editor.appendCurvePoint([4, 5, 7]);
+    expect(editor.confirmCurvePlacement()).toBe(6);
+    for (const point of preview) expect(editor.world.get(...point)).toBe(editor.activeMaterial.id);
+    editor.setMirrorAxis('x', false);
+    editor.world.set(3, 5, 7, 2);
+    editor.appendCurvePoint([2, 5, 7]);
+    editor.appendCurvePoint([4, 5, 7]);
+    expect(editor.confirmCurveRemoval()).toBe(1);
+    expect(editor.world.get(3, 5, 7)).toBe(0);
+    expect(editor.world.get(3, 6, 7)).toBe(editor.activeMaterial.id);
+  });
+
   it('includes mirrored copies in the single-cell preview and skips an occupied anchor', () => {
     editor.setMirrorAxis('x', true);
     editor.world.set(3, 0, 0, 2);

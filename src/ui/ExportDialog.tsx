@@ -10,7 +10,7 @@ import {
   encodeBakedImages,
   type TextureCompression,
 } from '../core/export/textureEncoding';
-import { materialHasRandomization } from '../core/materials';
+import { clampNumber, materialHasRandomization } from '../core/materials';
 import { getExportOrigin } from '../core/markers';
 import { AUTOSAVE_SLOTS, formatAutosaveTime } from '../core/autosave';
 import { bakeRaytracedSurface, type BakeOptions, type BakeProgress } from '../render/raytrace/bake';
@@ -33,7 +33,8 @@ export function ExportDialog({ onClose }: { onClose(): void }) {
 
 export function ExportPage({ onClose }: { onClose?(): void } = {}) {
   const state = useEditor();
-  const [mmPerVoxel, setMmPerVoxel] = useState(state.voxelSizeMm);
+  const [mmInput, setMmInput] = useState<string | null>(null);
+  const mmPerVoxel = state.settings.voxelSizeMm;
   const [bakeResolution, setBakeResolution] = useState(8);
   const [bakeBackend, setBakeBackend] = useState<NonNullable<BakeOptions['backend']>>('auto');
   const [edgeBevelPercent, setEdgeBevelPercent] = useState(0);
@@ -42,6 +43,8 @@ export function ExportPage({ onClose }: { onClose?(): void } = {}) {
   const [splitProgress, setSplitProgress] = useState<{ index: number; total: number; tag: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [timelapseFps, setTimelapseFps] = useState(4);
+  const [timelapseTiming, setTimelapseTiming] = useState<'fps' | 'duration'>('fps');
+  const [timelapseDuration, setTimelapseDuration] = useState('20');
   const [selectedFrame, setSelectedFrame] = useState<number | null>(null);
   const [videoBusy, setVideoBusy] = useState(false);
   const [bakeProgress, setBakeProgress] = useState<BakeProgress | null>(null);
@@ -61,11 +64,12 @@ export function ExportPage({ onClose }: { onClose?(): void } = {}) {
     abortRef.current = controller;
     try {
       const sequence = frames.slice();
-      const video = await exportTimelapseVideo(sequence, timelapseFps,
+      const timing = timelapseTiming === 'duration' ? { duration: Number(timelapseDuration) } : { fps: timelapseFps };
+      const { video, duration, fps } = await exportTimelapseVideo(sequence, timing,
         (done) => setReport(`正在导出延时摄影 · ${done}/${sequence.length} 帧`), controller.signal);
       const filename = `${state.projectName.replace(/[\\/:*?"<>|]+/g, '_')}-timelapse.webm`;
       downloadBlob(video, filename);
-      setReport(`已导出 ${filename} · ${sequence.length} 帧 · ${timelapseFps} 帧/秒`);
+      setReport(`已导出 ${filename} · ${sequence.length} 张图 · ${Number(duration.toFixed(3))} 秒 · ${fps} 帧/秒`);
     } catch (error) {
       setReport(controller.signal.aborted ? '已取消延时摄影导出' : `导出失败：${error instanceof Error ? error.message : String(error)}`);
     } finally {
@@ -76,22 +80,26 @@ export function ExportPage({ onClose }: { onClose?(): void } = {}) {
   };
   const [printReport, setPrintReport] = useState<PrintReport | null>(null);
   const snappedBevelPercent = snapBevelPercent(edgeBevelPercent, bakeResolution);
-  const { markers } = state;
-  const exportOrigin = getExportOrigin(markers);
+  const { markers, settings } = state;
+  const connectivity = settings.connectivity ?? 'faces';
+  const exportOrigin = getExportOrigin(markers, settings.originMode);
   const hasVoxels = state.voxelCount > 0;
-  const hasMarkers = !!markers.origin || markers.empties.length > 0;
-  const splitEnabled = hasVoxels && splitIslands && !hasMarkers;
+  const hasExportMarkers = !!markers.origin || markers.empties.length > 0;
+  const splitEnabled = hasVoxels && splitIslands && !hasExportMarkers;
+  const world = editor.world;
   const islandCount = useMemo(
     () => splitProjectByIslands({
       name: state.projectName,
-      settings: { voxelSizeMm: mmPerVoxel },
+      settings,
       materials: state.materials,
       hotbar: state.hotbar,
-      world: editor.world,
+      world,
     }).length,
-    [state.voxelCount, state.historyDepth, state.projectName, state.materials, state.hotbar, mmPerVoxel, markers],
+    [state.voxelCount, state.historyDepth, state.projectName, state.materials, state.hotbar, settings, world],
   );
-  const canExportModel = hasVoxels && (!hasMarkers || islandCount === 1);
+  const islandRule = connectivity === 'edges' ? '面或棱边连通' : '六面连通';
+  const requiresSingleIsland = hasExportMarkers && connectivity !== 'floating';
+  const canExportModel = hasVoxels && (!requiresSingleIsland || islandCount === 1);
 
   // Autosave entries live in localStorage, which this dialog only reads on
   // open; refresh so the list is never a stale snapshot from mount time.
@@ -102,7 +110,7 @@ export function ExportPage({ onClose }: { onClose?(): void } = {}) {
 
   const project = (): ProjectData => ({
     name: state.projectName,
-    settings: { voxelSizeMm: mmPerVoxel },
+    settings: { ...settings, voxelSizeMm: mmPerVoxel },
     materials: state.materials,
     hotbar: state.hotbar,
     world: editor.world,
@@ -316,8 +324,8 @@ export function ExportPage({ onClose }: { onClose?(): void } = {}) {
           <div className="export-marker-summary" aria-label="导出标记">
             <span>{markers.origin ? '导出原点' : '默认 GLB 原点'} <code className="mono">{exportOrigin.join(', ')}</code></span>
             <span>空对象 <strong className="mono">{markers.empties.length}</strong></span>
-            {hasMarkers && islandCount !== 1 && <span className="export-island-warning" role="status">
-              含场景标记的模型必须恰好有一个六面连通的体素孤岛；当前 {islandCount} 个。
+            {requiresSingleIsland && islandCount !== 1 && <span className="export-island-warning" role="status">
+              按当前规则，含导出标记的模型必须恰好有一个{islandRule}的体素孤岛；当前 {islandCount} 个。
             </span>}
           </div>
           <div className="export-grid">
@@ -385,18 +393,32 @@ export function ExportPage({ onClose }: { onClose?(): void } = {}) {
                     </span>
                   </label>
                   <label className="field inline">
-                    <span>视频速度</span>
+                    <span>时间设置</span>
                     <span className="inline-input">
-                      <select aria-label="延时摄影帧率" value={timelapseFps} disabled={busy}
-                        onChange={(event) => setTimelapseFps(Number(event.target.value))}>
-                        {[1, 2, 4, 6, 8, 12, 24].map((fps) => <option key={fps} value={fps}>{fps} 帧/秒</option>)}
+                      <select aria-label="延时摄影时间设置" value={timelapseTiming} disabled={busy}
+                        onChange={(event) => setTimelapseTiming(event.target.value === 'duration' ? 'duration' : 'fps')}>
+                        <option value="fps">按帧率</option>
+                        <option value="duration">按总时长</option>
                       </select>
+                      {timelapseTiming === 'duration' ? (
+                        <span className="inline-input">
+                          <input aria-label="延时摄影总时长" type="number" min="0.001" step="any" value={timelapseDuration} disabled={busy}
+                            onChange={(event) => setTimelapseDuration(event.target.value)} />
+                          <code>秒</code>
+                        </span>
+                      ) : (
+                        <select aria-label="延时摄影帧率" value={timelapseFps} disabled={busy}
+                          onChange={(event) => setTimelapseFps(Number(event.target.value))}>
+                          {[1, 2, 4, 6, 8, 12, 24].map((fps) => <option key={fps} value={fps}>{fps} 帧/秒</option>)}
+                        </select>
+                      )}
                       <button type="button" className="small-button" disabled={busy}
                         onClick={() => void downloadTimelapse()}>导出 WebM</button>
                       {videoBusy && <button type="button" className="small-button"
                         onClick={() => abortRef.current?.abort()}>取消导出</button>}
                     </span>
                   </label>
+                  {timelapseTiming === 'duration' && <p className="section-note">按 24 fps 分配展示帧，每张图至少显示一帧。</p>}
                 </>
               )}
             </section>
@@ -481,7 +503,7 @@ export function ExportPage({ onClose }: { onClose?(): void } = {}) {
                     type="button"
                     className={`settings-toggle${splitEnabled ? ' active' : ''}`}
                     aria-pressed={splitEnabled}
-                    disabled={busy || !hasVoxels || hasMarkers}
+                    disabled={busy || !hasVoxels || hasExportMarkers}
                     onClick={() => setSplitIslands((value) => !value)}
                   >
                     {splitEnabled ? '按孤岛自动拆件' : '整体导出'}
@@ -489,7 +511,11 @@ export function ExportPage({ onClose }: { onClose?(): void } = {}) {
                   <code>{islandCount > 0 ? `当前 ${islandCount} 个孤岛` : '没有体素'}</code>
                 </span>
               </label>
-              <p className="section-note">{hasMarkers ? '含场景标记的模型仅支持单孤岛整体导出。' : '按六面连通的体素孤岛分别导出（-01、-02…）。'}</p>
+              <p className="section-note">{hasExportMarkers
+                ? connectivity === 'floating'
+                  ? '允许悬空：含导出标记的模型可以整体导出多个孤岛。'
+                  : `含导出标记的模型仅支持单孤岛整体导出（${islandRule}）。`
+                : `${connectivity === 'floating' ? '允许悬空；' : ''}选择自动拆件时，按${islandRule}的体素孤岛分别导出（-01、-02…）。`}</p>
             </section>
 
             <section className="export-option-group">
@@ -566,12 +592,14 @@ export function ExportPage({ onClose }: { onClose?(): void } = {}) {
                     min={0.1}
                     max={100}
                     step={0.1}
-                    value={mmPerVoxel}
+                    value={mmInput ?? mmPerVoxel}
+                    disabled={busy}
                     onChange={(event) => {
-                      const value = Number(event.target.value);
-                      setMmPerVoxel(value);
-                      if (value > 0) editor.setVoxelSizeMm(value);
+                      const input = event.target.value;
+                      setMmInput(input);
+                      if (input !== '') editor.setVoxelSizeMm(clampNumber(Number(input), 0.1, 100));
                     }}
+                    onBlur={() => setMmInput(null)}
                   />
                   <code>mm / 体素</code>
                 </span>

@@ -1,10 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import type { EmptyMarker } from '../core/markers';
+import type { ProjectSettings } from '../core/serialize';
 import { editor } from '../editor/Editor';
 import { HDRI_OPTIONS, type HdriPreset } from '../render/environment';
 import { BuildTools } from './BuildTools';
 import { ExportPage } from './ExportDialog';
 import { HelpPage } from './HelpOverlay';
 import { MaterialsPage } from './MaterialLibrary';
+import { MirrorPreview } from './MirrorPreview';
 import { useEditor } from './useEditor';
 import './editorMenu.css';
 
@@ -19,16 +22,22 @@ const PAGES: ReadonlyArray<{ id: MenuPage; label: string; tag: string }> = [
 ];
 
 const AXES = ['x', 'y', 'z'] as const;
+const DIAGONALS = [
+  ['xyPositive', '+XY 45°'], ['xyNegative', '−XY 45°'],
+  ['yzPositive', '+YZ 45°'], ['yzNegative', '−YZ 45°'],
+  ['zxPositive', '+ZX 45°'], ['zxNegative', '−ZX 45°'],
+] as const;
 const RENDER_SCALES = [0.25, 0.35, 0.5, 0.75, 1];
 const SAMPLE_LIMITS = [1, 4, 8, 16, 32, 64, 96];
 
 // Keep the selected values when the menu closes, for the lifetime of this editor session.
 let raytraceOptions = { scale: 0.5, samples: 16 };
 
-export function EditorMenu({ page, onPageChange, onClose }: {
+export function EditorMenu({ page, onPageChange, onClose, onEditMarker }: {
   page: MenuPage;
   onPageChange(page: MenuPage): void;
   onClose(): void;
+  onEditMarker?(marker: EmptyMarker): void;
 }) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -90,7 +99,7 @@ export function EditorMenu({ page, onPageChange, onClose }: {
           {page === 'materials' && <div className="editor-menu-page editor-materials-page"><MaterialsPage /></div>}
           {page === 'tools' && (
             <div className="editor-menu-page menu-tools-page">
-              <BuildTools />
+              <BuildTools onEditMarker={onEditMarker} />
               <ToolPreferences />
             </div>
           )}
@@ -204,14 +213,54 @@ function SettingsSwitch({ label, checked, onChange }: {
 
 function ToolPreferences() {
   const state = useEditor();
-  const { preview } = state;
+  const { preview, mirror } = state;
+  const octant = mirror.x && mirror.z && mirror.zxPositive && mirror.zxNegative
+    && !mirror.y && !mirror.xyPositive && !mirror.xyNegative && !mirror.yzPositive && !mirror.yzNegative;
   return (
     <div className="menu-settings menu-tool-preferences">
       <div className="menu-settings-grid">
         <section className="settings-section">
+          <h3 className="section-title">工程规则</h3>
+          <label className="settings-row">
+            <span>体素连通规则</span>
+            <select className="settings-select" value={state.settings.connectivity ?? 'faces'}
+              onChange={(event) => editor.setProjectSettings({ connectivity: event.target.value as ProjectSettings['connectivity'] })}>
+              <option value="faces">标准六面连通</option>
+              <option value="edges">允许棱边相连</option>
+              <option value="floating">允许悬空</option>
+            </select>
+          </label>
+          <label className="settings-row">
+            <span>导出原点</span>
+            <select className="settings-select" value={state.settings.originMode ?? 'odd'}
+              onChange={(event) => editor.setProjectSettings({ originMode: event.target.value === 'even' ? 'even' : 'odd' })}>
+              <option value="odd">奇数 · 体素中心</option>
+              <option value="even">偶数 · 网格角点</option>
+            </select>
+          </label>
+        </section>
+        <section className="settings-section">
           <h3 className="section-title">镜像编辑</h3>
+          <label className="settings-row">
+            <span>对称模式</span>
+            <select className="settings-select" value={state.settings.symmetryMode ?? 'odd'}
+              onChange={(event) => editor.setProjectSettings({ symmetryMode: event.target.value === 'odd' ? 'odd' : 'even' })}>
+              <option value="odd">奇数 · 穿过体素中心</option>
+              <option value="even">偶数 · 穿过体素边界</option>
+            </select>
+          </label>
+          <label className="settings-row">
+            <span>镜像原点朝向</span>
+            <select className="settings-select" value={state.settings.mirrorFacing ?? 'normal'}
+              onChange={(event) => editor.setMirrorFacing(event.target.value as NonNullable<typeof state.settings.mirrorFacing>)}>
+              <option value="normal">放置时法向</option>
+              {['+x', '-x', '+y', '-y', '+z', '-z'].map((facing) => (
+                <option key={facing} value={facing}>{facing.toUpperCase()}</option>
+              ))}
+            </select>
+          </label>
           <div className="settings-row">
-            <span>世界原点对称轴</span>
+            <span>对称轴</span>
             <div className="settings-checkboxes">
               {AXES.map((axis) => (
                 <label className={`settings-check${state.mirror[axis] ? ' active' : ''}`} key={axis}>
@@ -223,6 +272,24 @@ function ToolPreferences() {
               ))}
             </div>
           </div>
+          <div className="mirror-diagonals">
+            <div className="settings-row">
+              <span>45° 镜像</span>
+              <button type="button" className="small-button" aria-pressed={!!octant} title="使用局部 ZX 平面的八角镜像"
+                onClick={() => editor.setMirrorAxes({ x: !octant, y: false, z: !octant, zxPositive: !octant, zxNegative: !octant })}>
+                八角模式
+              </button>
+            </div>
+            <div className="settings-checkboxes mirror-diagonal-grid" role="group" aria-label="45 度镜像面">
+              {DIAGONALS.map(([key, label]) => (
+                <label className={`settings-check${mirror[key] ? ' active' : ''}`} key={key}>
+                  <input type="checkbox" checked={!!mirror[key]} onChange={(event) => editor.setMirrorAxis(key, event.target.checked)} />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+          <MirrorPreview mirror={mirror} markers={state.markers} settings={state.settings} />
         </section>
         <section className="settings-section">
           <h3 className="section-title">预览</h3>

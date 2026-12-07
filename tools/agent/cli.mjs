@@ -23,7 +23,7 @@ const commands = {
   art: [art, previewFlags],
   review: [review, { ...previewFlags, 'no-render': BOOL, footprint: STR, 'min-score': STR, 'max-detached': STR, profile: STR, 'expected-islands': STR }],
   inspect: [inspect, { slice: STR, region: STR, profile: STR, palette: BOOL, islands: BOOL, markers: BOOL }],
-  export: [exportFile, { kind: STR, out: STR, texels: STR, 'no-atlas': BOOL, mm: STR, split: BOOL, bake: BOOL, bevel: STR, samples: STR, bounces: STR, fps: STR, hold: STR, frames: STR }],
+  export: [exportFile, { kind: STR, out: STR, texels: STR, 'no-atlas': BOOL, mm: STR, split: BOOL, bake: BOOL, bevel: STR, samples: STR, bounces: STR, fps: STR, hold: STR, duration: STR, frames: STR }],
   verify: [verify, { ...cameraFlags, file: STR }],
   history: [history, { action: STR, step: STR }],
   help: [help, { ops: BOOL }],
@@ -111,10 +111,8 @@ async function makeBuilder(harness, scene, palette = 'nature') {
   return builder;
 }
 
-function projectFile(toProjectFile, builder, name, source, mm = source?.voxelSizeMm) {
-  return toProjectFile(builder, {
-    name, settings: source?.settings, voxelSizeMm: mm, hotbar: source?.hotbar, hotbarActive: source?.hotbarActive,
-  });
+function projectFile(toProjectFile, builder, name, mm) {
+  return toProjectFile(builder, { name, voxelSizeMm: mm });
 }
 
 async function init(flags, paths) {
@@ -128,7 +126,7 @@ async function init(flags, paths) {
     const source = flags.from ? readProject(parseJson(readText(path.resolve(flags.from)), flags.from)) : undefined;
     const builder = await makeBuilder(harness, source, palette);
     const name = validName(flags.name ?? source?.name ?? path.basename(paths.dir));
-    const file = projectFile(toProjectFile, builder, name, source, mm ?? source?.voxelSizeMm);
+    const file = projectFile(toProjectFile, builder, name, mm);
     if (source?.timelapse?.length) file.timelapse = source.timelapse;
     const checkpoint = commitScene(paths, old, file, 'init');
     output(flags, { ok: true, scene: relativeToRoot(paths.scene), name, voxels: builder.world.voxelCount, snapshot: checkpoint && relativeToRoot(checkpoint.file) },
@@ -203,7 +201,7 @@ async function apply(flags, paths) {
     const unionBox = capture ? (await harness.load('/src/agent/geometry.ts')).unionBox : null;
     const afterOperation = capture ? (op, result) => {
       if (!(op.capture ?? flags.capture)) return;
-      const project = projectFile(toProjectFile, builder, name, source);
+      const project = projectFile(toProjectFile, builder, name);
       snapshotBytes += project.chunks.length * 44_000;
       if (snapshotBytes > 192 * 1024 * 1024) throw new Error('批次的抓帧场景过多，请拆分批次或只选关键操作抓帧');
       const bounds = builder.world.bounds();
@@ -219,7 +217,7 @@ async function apply(flags, paths) {
       process.exitCode = 1;
       return;
     }
-    const file = projectFile(toProjectFile, builder, name, source);
+    const file = projectFile(toProjectFile, builder, name);
     const existingFrames = flags.fresh ? [] : (source?.timelapse ?? []);
     let captured = [];
     if (snapshots.length) {
@@ -238,7 +236,7 @@ async function apply(flags, paths) {
       before, voxels, delta: voxels - before, elapsedMs: Date.now() - started,
       captured: captured.length, timelapseFrames: file.timelapse?.length ?? 0,
       snapshot: checkpoint && { step: checkpoint.index, file: relativeToRoot(checkpoint.file) },
-      ops: result.results.map(({ terrain, ...op }) => op), markers: file.markers,
+      ops: result.results.map(({ terrain, ...op }) => op), settings: file.settings, markers: file.markers,
     };
     const lines = data.ops.slice(0, 12).map((op) => `  [${op.index}] ${op.label ?? op.op}  写 ${op.placed} / 删 ${op.removed}`);
     if (data.ops.length > lines.length) lines.push(`  其余 ${data.ops.length - lines.length} 组见 --json`);
@@ -452,17 +450,19 @@ async function inspect(flags, paths) {
           sample: island.sample,
         }))
       : undefined;
-    const markers = flags.markers ? scene.markers ?? { origin: null, empties: [] } : undefined;
-    const data = { ok: true, name: scene.name, stats: conciseStats(stats), slice, column, palette, islands, markers };
+    const settings = { connectivity: 'faces', symmetryMode: 'odd', originMode: 'odd', ...scene.settings };
+    const markers = flags.markers ? { origin: null, mirrorOrigin: null, empties: [], ...scene.markers } : undefined;
+    const data = { ok: true, name: scene.name, settings, stats: conciseStats(stats), slice, column, palette, islands, markers };
     output(flags, data, [
       `${scene.name} · ${stats.size.join('×')} · ${stats.voxels} 体素 · ${stats.islands.length} 个面相连组件`,
+      `  工程规则：连通 ${settings.connectivity} · 镜像中心 ${settings.symmetryMode} · 导出原点 ${settings.originMode} · ${settings.voxelSizeMm} mm/体素`,
       ...(islands
         ? islands.map((item) => `  [${item.tag}] ${item.size} 体素 · 尺寸 ${item.dimensions.join('×')} · 盒 [${item.bounds.min.join(',')}]..[${item.bounds.max.join(',')}] · 主材 ${item.topMaterial}${item.grounded ? ' · 接地' : ' · 独立'}`)
         : (palette ?? stats.materialUsage.slice(0, 8)).map((entry) => `  #${entry.id} ${entry.name} · ${entry.count}${entry.baseColor ? ` · ${entry.baseColor} · 粗糙 ${entry.roughness} / 金属 ${entry.metallic}` : ''}`)),
       ...(markers ? [
-        `  场景原点：${markers.origin ? `[${markers.origin}]` : '未设置'} · ${markers.empties.length} 个空物体`,
-        ...markers.empties.map(({ name, cell, forward, rotation }) =>
-          `  ${name} · [${cell}] · 前向 [${forward}] · 局部 XYZ [${rotation ?? [0, 0, 0]}]°`),
+        `  场景原点：${markers.origin ? `[${markers.origin}]` : '未设置'} · 镜像原点：${markers.mirrorOrigin ? `[${markers.mirrorOrigin}]` : '未设置'} · ${markers.empties.length} 个空物体`,
+        ...markers.empties.map(({ name, cell, forward, rotation, anchor }) =>
+          `  ${name} · [${cell}] · 锚点 [${anchor ?? [0, 0, 0]}] · 前向 [${forward}] · 局部 XYZ [${rotation ?? [0, 0, 0]}]°`),
       ] : []),
       ...(slice ? [`y=${slice.y} · 原点 ${slice.min[0]},${slice.min[2]}`, ...slice.rows, `图例 ${JSON.stringify(slice.legend)}`] : []),
       ...(column ? [`x=${column.x}, z=${column.z}`, ...column.cells.map((cell) => `  y=${cell.y} ${cell.material}`)] : []),
@@ -538,8 +538,11 @@ async function exportFile(flags, paths) {
   if (flags.texels && flags['no-atlas']) throw new Error('--texels 和 --no-atlas 不能同时使用');
   if (flags.bake && flags['no-atlas']) throw new Error('--bake 和 --no-atlas 不能同时使用');
   if (flags.mm !== undefined && kind !== 'stl') throw new Error('--mm 只适用于 STL');
-  if (kind !== 'timelapse' && [flags.fps, flags.hold, flags.frames].some((value) => value !== undefined)) throw new Error('--fps / --hold / --frames 只适用于延时摄影');
+  if (kind !== 'timelapse' && [flags.fps, flags.hold, flags.duration, flags.frames].some((value) => value !== undefined)) throw new Error('--duration / --fps / --hold / --frames 只适用于延时摄影');
   if (kind === 'timelapse' && flags.split) throw new Error('延时摄影按整个工程导出');
+  if (flags.duration !== undefined && (flags.fps !== undefined || flags.hold !== undefined)) {
+    throw new Error('--duration 设置成片总时长，请单独使用，或改用 --fps / --hold');
+  }
   const texels = numberFlag(flags.texels, '--texels', 1, 32, true);
   const bevel = numberFlag(flags.bevel, '--bevel', 0, 0.25);
   const samples = numberFlag(flags.samples, '--samples', 1, 65536, true);
@@ -554,16 +557,19 @@ async function exportFile(flags, paths) {
     const scene = parseProject(json);
     if (kind === 'timelapse') {
       const { encodeTimelapse } = await import('./timelapse.mjs');
-      const { frameFileName } = await harness.load('/src/core/timelapse.ts');
-      const fps = numberFlag(flags.fps, '--fps', 1, 24, true) ?? 4;
-      const hold = numberFlag(flags.hold, '--hold', 0, 60) ?? 2;
+      const { frameFileName, planTimelapseDuration } = await harness.load('/src/core/timelapse.ts');
+      const durationPlan = flags.duration === undefined ? undefined
+        : planTimelapseDuration(scene.timelapse?.length ?? 0, Number(flags.duration));
+      const fps = durationPlan?.fps ?? numberFlag(flags.fps, '--fps', 1, 24, true) ?? 4;
+      const hold = durationPlan ? 0 : numberFlag(flags.hold, '--hold', 0, 60) ?? 2;
       const target = path.resolve(flags.out ?? path.join(paths.exports, `${basename(scene.name)}-timelapse.mp4`));
       const frameDir = flags.frames === undefined ? undefined : path.resolve(flags.frames);
-      const bytes = encodeTimelapse({ frames: scene.timelapse, target, frameDir, frameFileName, fps, hold });
+      const bytes = encodeTimelapse({ frames: scene.timelapse, target, frameDir, frameFileName, fps, hold, durationPlan });
       output(flags, {
         ok: true, file: relativeToRoot(target), bytes, frames: scene.timelapse.length, fps, hold,
+        ...(durationPlan && { duration: durationPlan.duration, videoFrames: durationPlan.totalFrames }),
         frameDir: frameDir && relativeToRoot(frameDir),
-      }, `已导出 ${relativeToRoot(target)} · ${scene.timelapse.length} 张 PNG · ${fps} 帧/秒`);
+      }, `已导出 ${relativeToRoot(target)} · ${scene.timelapse.length} 张 PNG · ${fps} 帧/秒${durationPlan ? ` · ${Number(durationPlan.duration.toFixed(3))} 秒` : ''}`);
       return;
     }
     const islandExport = flags.split || kind !== 'pixel3d' ? await harness.load('/src/core/export/splitIslands.ts') : null;
@@ -695,7 +701,7 @@ async function help(flags) {
   review  同 preview，可加 --no-render --profile landscape|prop|hard-surface --footprint 128x128 --min-score 90 --max-detached 0 --expected-islands N
   inspect [--palette] [--islands] [--markers] [--slice=0 --region x0,y0,z0,x1,y1,z1] [--profile x,z]
   export  [--kind glb|pixel3d|stl|timelapse] [--out 文件或目录]
-          延时摄影：export --kind timelapse [--fps 4] [--hold 2] [--frames PNG目录]
+          延时摄影：export --kind timelapse [--duration 秒 | --fps 4 --hold 2] [--frames PNG目录]
           GLB： [--texels 2 | --no-atlas] [--bake --samples 32 --bounces 8 --bevel 0.25] [--split]
   verify  [--file 成品.glb] [--views hero,closeup] [--out 目录]
   history [--action list|undo|restore] [--step 序号]

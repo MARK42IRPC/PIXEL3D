@@ -3,7 +3,11 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CHUNK_SIZE, chunkKey } from '../core/constants';
 import { meshChunk, type MeshData } from '../core/mesher';
 import type { MaterialDef } from '../core/materials';
-import { snapMarkerForward, type MarkerCell, type MarkerTool, type SceneMarkers } from '../core/markers';
+import {
+  markerCellKey, resolveMirrorFacing, snapMarkerForward,
+  type MarkerCell, type MarkerTool, type MirrorFacing, type SceneMarkers,
+} from '../core/markers';
+import type { ProjectSettings } from '../core/serialize';
 import { SceneMarkerView } from './sceneMarkers';
 import { buildPlacementPreview, DEFAULT_PREVIEW_SETTINGS, getVisiblePlacementEdges, type PlacementCell, type PreviewSettings } from '../core/placementPreview';
 import type { VoxelWorld } from '../core/voxelWorld';
@@ -113,7 +117,9 @@ export class VoxelRenderer {
   private markerTool: MarkerTool | null = null;
   private markerLookup = new Map<string, { marker: MarkerTool; markerName: string }>();
   private markerData: SceneMarkers | null = null;
-  private markerAim: MarkerCell = [0, 0, 1];
+  private originMode: NonNullable<ProjectSettings['originMode']> = 'odd';
+  private symmetryMode: NonNullable<ProjectSettings['symmetryMode']> = 'odd';
+  private mirrorFacing: MirrorFacing = 'normal';
   private markerDirection = new THREE.Vector3();
   private keys = new Set<string>();
   private velocity = new THREE.Vector3();
@@ -287,13 +293,22 @@ export class VoxelRenderer {
     this.refreshAll();
   }
 
-  setMarkers(markers: SceneMarkers): void {
-    if (this.markerData === markers) return;
+  setMarkers(markers: SceneMarkers, settings?: ProjectSettings): void {
+    const originMode = settings?.originMode ?? 'odd';
+    const symmetryMode = settings?.symmetryMode ?? 'odd';
+    const mirrorFacing = settings?.mirrorFacing ?? 'normal';
+    if (this.markerData === markers && this.originMode === originMode
+      && this.symmetryMode === symmetryMode && this.mirrorFacing === mirrorFacing) return;
     this.markerData = markers;
+    this.originMode = originMode;
+    this.symmetryMode = symmetryMode;
+    this.mirrorFacing = mirrorFacing;
     this.markerLookup.clear();
-    for (const empty of markers.empties) this.markerLookup.set(empty.cell.join(','), { marker: 'empty', markerName: empty.name });
-    if (markers.origin) this.markerLookup.set(markers.origin.join(','), { marker: 'origin', markerName: '原点方块' });
-    this.markerView.setMarkers(markers);
+    for (const empty of markers.empties) this.markerLookup.set(markerCellKey(...empty.cell), { marker: 'empty', markerName: empty.name });
+    if (markers.origin) this.markerLookup.set(markerCellKey(...markers.origin), { marker: 'origin', markerName: '原点方块' });
+    if (markers.mirrorOrigin) this.markerLookup.set(markerCellKey(...markers.mirrorOrigin), { marker: 'mirror', markerName: '镜像中心方块' });
+    this.markerView.setMarkers(markers, originMode, symmetryMode, mirrorFacing);
+    this.markerView.updateCoverage(this.world);
     this.previewKey = '';
     this.curveCells = null;
     this.setHovered(this.pointerLocked && this.controlsEnabled ? this.pick() : null);
@@ -302,7 +317,7 @@ export class VoxelRenderer {
   setMarkerTool(tool: MarkerTool | null): void {
     this.markerTool = tool;
     this.previewKey = '';
-    this.curveCells = null;
+    this.curveCells = this.curvePoints = null;
     this.updateGhost();
   }
 
@@ -394,6 +409,7 @@ export class VoxelRenderer {
       this.dirty.add(chunkKey(chunk.cx, chunk.cy, chunk.cz));
     }
     this.lastEditKey = '';
+    this.markerView.updateCoverage(this.world);
     this.raytrace.setScene(this.world, this.materials);
     this.raytraceSceneDirty = false;
     this.flushDirty(true);
@@ -401,6 +417,7 @@ export class VoxelRenderer {
   }
 
   markDirty(x: number, y: number, z: number): void {
+    this.markerView.setCovered(x, y, z, this.world);
     const cx = Math.floor(x / CHUNK_SIZE);
     const cy = Math.floor(y / CHUNK_SIZE);
     const cz = Math.floor(z / CHUNK_SIZE);
@@ -418,23 +435,38 @@ export class VoxelRenderer {
     if (this.renderMode === 'raytracing') this.raytraceSceneDirty = true;
   }
 
+  private placementAnchor(hit: VoxelHit): PlacementCell {
+    if (hit.marker && !this.markerTool) return [hit.x, hit.y, hit.z];
+    const [nx, ny, nz] = hit.normal;
+    return [hit.x + nx, hit.y + ny, hit.z + nz];
+  }
+
+  private canPlaceMarkerAt(cell: MarkerCell): boolean {
+    return this.world.get(...cell) === 0 && !this.markerLookup.has(markerCellKey(...cell));
+  }
+
+  private markerPlacementForward(hit: VoxelHit): MarkerCell {
+    if (this.markerTool === 'mirror') return hit.normal;
+    this.camera.getWorldDirection(this.markerDirection);
+    return snapMarkerForward(this.markerDirection.toArray());
+  }
+
   updateGhost(): void {
     const source = this.materials.find((material) => material.id === this.hotbarMaterial());
     this.ghost.material.color.setStyle(source?.baseColor ?? '#ffffff', THREE.SRGBColorSpace);
     this.wirePreview.material.color.copy(this.ghost.material.color).lerp(new THREE.Color(0.85, 0.95, 1), 0.65);
     const hit = this.mode === 'fly' ? this.hovered : null;
-    const anchor: PlacementCell | null = hit
-      ? [hit.x + hit.normal[0], hit.y + hit.normal[1], hit.z + hit.normal[2]] : null;
+    const anchor = hit ? this.placementAnchor(hit) : null;
     if (this.markerTool) {
       this.ghost.visible = this.wirePreview.visible = false;
       this.curveMarkers.count = 0;
-      this.camera.getWorldDirection(this.markerDirection);
-      this.markerAim = snapMarkerForward(this.markerDirection.toArray());
-      const empty = anchor && this.world.get(...anchor) === 0 && !this.markerLookup.has(anchor.join(','));
-      this.markerView.setPreview(this.markerTool, empty ? anchor : null, this.markerAim);
+      const target = anchor && this.canPlaceMarkerAt(anchor) ? anchor : null;
+      const normal = hit ? this.markerPlacementForward(hit) : undefined;
+      const forward = this.markerTool === 'mirror' ? resolveMirrorFacing(this.mirrorFacing, normal) : normal;
+      this.markerView.setPreview(this.markerTool, target, forward, this.originMode, this.symmetryMode);
       return;
     }
-    this.markerView.setPreview(null, null, this.markerAim);
+    this.markerView.setPreview(null, null);
     if (this.events.isCurvePlacement?.() && this.events.curvePreview) {
       const { cells, points } = this.events.curvePreview(anchor);
       this.previewKey = '';
@@ -755,7 +787,7 @@ export class VoxelRenderer {
     while (distance <= REACH) {
       const material = this.world.get(x, y, z);
       if (material !== 0) return { x, y, z, normal, material, distance };
-      const marker = this.markerLookup.size ? this.markerLookup.get(`${x},${y},${z}`) : undefined;
+      const marker = this.markerLookup.size ? this.markerLookup.get(markerCellKey(x, y, z)) : undefined;
       if (marker) return { x, y, z, normal, material: 0, distance, ...marker };
       if (tMaxX < tMaxY && tMaxX < tMaxZ) {
         x += stepX; distance = tMaxX; tMaxX += tDeltaX; normal = [-stepX, 0, 0];
@@ -798,26 +830,23 @@ export class VoxelRenderer {
       }
       return;
     }
-    if (action === 'destroy' && (hit.material === 0 || this.markerTool)) return;
-    let x = hit.x, y = hit.y, z = hit.z;
-    if (action === 'place') {
-      const [nx, ny, nz] = hit.normal;
-      x += nx; y += ny; z += nz;
-    }
+    const hitCell: MarkerCell = [hit.x, hit.y, hit.z];
+    if (action === 'destroy' && (hit.material === 0 || (this.markerTool && !this.markerLookup.has(markerCellKey(...hitCell))))) return;
+    const cell = action === 'place' ? this.placementAnchor(hit) : hitCell;
+    const [x, y, z] = cell;
     const key = `${action}:${x},${y},${z}`;
     if (key === this.lastEditKey) return;
     this.lastEditKey = key;
     if (this.markerTool && action === 'place') {
-      if (!allowMarker) return;
-      this.camera.getWorldDirection(this.markerDirection);
-      const forward = snapMarkerForward(this.markerDirection.toArray());
-      if (this.events.onMarkerEdit?.('place', [x, y, z], forward)) {
+      if (!allowMarker || !this.canPlaceMarkerAt(cell)) return;
+      if (this.events.onMarkerEdit?.('place', cell, this.markerPlacementForward(hit))) {
         this.appliedEdits += 1;
         if (this.soundEnabled) this.sounds.play('place');
       }
       return;
     }
     this.events.onEdit?.(action, x, y, z, hit.normal);
+    if (action === 'destroy' && this.markerTool) this.events.onCommit?.();
     this.appliedEdits += 1;
     this.emitEditFeedback(action, x, y, z, hit.material);
     this.setHovered(this.pick());
@@ -941,7 +970,7 @@ export class VoxelRenderer {
         this.pitch -= event.movementY * 0.0022;
         this.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, this.pitch));
       }
-      if (this.dragging) this.applyEdit(this.dragging);
+      if (this.dragging) this.applyEdit(this.dragging, false);
       this.setHovered(this.pick());
     };
     const onKeyDown = (event: KeyboardEvent) => {

@@ -51,15 +51,28 @@ export interface LoadedScene {
 export function readProject(input: unknown): LoadedScene {
   const { world, name, materials, settings, hotbar, timelapse, markers } = parseProject(input);
   setAgentMarkers(world, markers);
-  sourceProjects.set(world, { name, settings, hotbar });
+  setAgentSettings(world, settings);
+  sourceProjects.set(world, { name, hotbar });
   return {
-    world, name, materialSeeds: materials, voxelSizeMm: settings.voxelSizeMm,
-    settings, hotbar: hotbar.slots, hotbarActive: hotbar.active, timelapse,
+    world, name, materialSeeds: materials, hotbar: hotbar.slots, hotbarActive: hotbar.active, timelapse,
+    get voxelSizeMm() { return getAgentSettings(world).voxelSizeMm; },
+    get settings() { return { ...getAgentSettings(world) }; },
     get markers() { return structuredClone(getAgentMarkers(world)); },
   };
 }
 
-const sourceProjects = new WeakMap<VoxelWorld, { name: string; settings: ProjectSettings; hotbar: HotbarState }>();
+const sourceProjects = new WeakMap<VoxelWorld, { name: string; hotbar: HotbarState }>();
+const projectSettings = new WeakMap<VoxelWorld, ProjectSettings>();
+const defaultSettings: Readonly<ProjectSettings> = Object.freeze({ voxelSizeMm: 1 });
+
+export function getAgentSettings(world: VoxelWorld): Readonly<ProjectSettings> {
+  return projectSettings.get(world) ?? defaultSettings;
+}
+
+export function setAgentSettings(world: VoxelWorld, settings: Readonly<ProjectSettings>): void {
+  projectSettings.set(world, { ...settings });
+}
+
 /** Builds the portable scene file for the current builder state. */
 export function toProjectFile(
   builder: VoxelBuilder,
@@ -86,13 +99,10 @@ export function toProjectFile(
     slots: Array.from({ length: HOTBAR_SIZE }, (_, i) => ids.has(slots[i]) ? slots[i] : 0),
     active: Number.isInteger(active) ? clamp(active, 0, HOTBAR_SIZE - 1) : 0,
   };
-  const configuredSize = options.voxelSizeMm ?? options.settings?.voxelSizeMm ?? source?.settings.voxelSizeMm ?? 1;
-  const settings = { voxelSizeMm: Number.isFinite(configuredSize) && configuredSize > 0 ? Math.min(configuredSize, 100) : 1 };
+  const settings = { ...getAgentSettings(builder.world), ...options.settings };
+  const configuredSize = options.voxelSizeMm ?? settings.voxelSizeMm;
+  settings.voxelSizeMm = Number.isFinite(configuredSize) && configuredSize > 0 ? Math.min(configuredSize, 100) : 1;
   const markers = getAgentMarkers(builder.world);
-  if ((markers?.origin && builder.world.get(...markers.origin) !== 0)
-    || markers?.empties.some(({ cell }) => builder.world.get(...cell) !== 0)) {
-    throw new Error('体素不能覆盖场景标记');
-  }
   return serializeProject({ name: (options.name ?? source?.name ?? 'untitled').slice(0, 80), settings, materials, hotbar, world: builder.world, markers });
 }
 /** Bytes an agent can reason about before it exports a giant GLB. */

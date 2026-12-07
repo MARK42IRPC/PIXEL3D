@@ -29,6 +29,11 @@ describe('headless operation boundary', () => {
     { op: 'placeEmpty', cell: [1, 0, 0], forward: [1, 1, 0] },
     { op: 'placeEmpty', cell: [1, 0, 0], rotation: [0, Infinity, 0] },
     { op: 'editEmpty', cell: [1, 0, 0] }, { op: 'editEmpty', cell: [1, 0, 0], rotation: [0, 90] },
+    { op: 'placeEmpty', cell: [1, 0, 0], anchor: [0, 2, 0] }, { op: 'editEmpty', cell: [1, 0, 0], anchor: [0, 1] },
+    { op: 'setMirrorOrigin', cell: [0, Infinity, 0] }, { op: 'clearMirrorOrigin', cell: [0, 0, 0] },
+    { op: 'setProjectSettings' }, { op: 'setProjectSettings', voxelSizeMm: 0 },
+    { op: 'setProjectSettings', connectivity: 'corners' }, { op: 'setProjectSettings', symmetryMode: 'center' },
+    { op: 'setProjectSettings', originMode: false },
   ])('rejects invalid op %j before any writes', (invalid) => {
     const b = nature();
     const batch = executeBatch(b, [cell, invalid]);
@@ -155,40 +160,50 @@ describe('terrain and scene persistence', () => {
     expect(b.idAt(6, 12, 6)).toBe(0);
   });
 
-  it('serializes marker edits and rolls back marker and voxel changes together', () => {
+  it('roundtrips rules and overlapping marker cells, and rolls back metadata and voxels together', () => {
     const b = nature();
     expect(toProjectFile(b)).not.toHaveProperty('markers');
-    const origin = [0, -1, 0];
+    const origin = [0, 0, 0];
     const empty = [2, 0, 0];
-    const before = { origin, empties: [{ name: 'Socket', cell: empty, forward: [1, 0, 0], rotation: [12.5, 0, -90] }] };
+    const mirrorOrigin = [30, 0, 0];
+    const mirrorForward = [0, 0, -1];
+    const settings = { voxelSizeMm: 2.5, connectivity: 'edges', symmetryMode: 'even', originMode: 'odd', mirrorFacing: '+y' };
+    const before = { origin, mirrorOrigin, mirrorForward, empties: [{
+      name: 'Socket', cell: empty, forward: [1, 0, 0], rotation: [12.5, 0, -90], anchor: [-1, 0, 1],
+    }] };
     expect(executeBatch(b, [
+      { op: 'setProjectSettings', ...settings },
       cell,
       { op: 'setOrigin', cell: origin },
-      { op: 'placeEmpty', cell: empty, forward: [1, 0, 0] },
+      { op: 'setMirrorOrigin', cell: mirrorOrigin, forward: mirrorForward },
+      { op: 'placeEmpty', cell: empty, forward: [1, 0, 0], anchor: [1, 0, 1] },
+      { op: 'editEmpty', cell: empty, anchor: [-1, 0, 1] },
       { op: 'editEmpty', cell: empty, name: ' Socket ', rotation: [12.5, 0, -90] },
     ]).ok).toBe(true);
-    expect(parseProject(toProjectFile(b)).markers).toEqual(before);
+    expect(parseProject(toProjectFile(b))).toMatchObject({ settings, markers: before });
     expect(executeBatch(b, [{ op: 'setOrigin', cell: empty }])).toMatchObject({ ok: false, errorIndex: 0 });
-    expect(executeBatch(b, [{ op: 'placeEmpty', cell: [0, 0, 0] }])).toMatchObject({ ok: false, errorIndex: 0 });
+    expect(executeBatch(b, [{ op: 'placeEmpty', cell: mirrorOrigin }])).toMatchObject({ ok: false, errorIndex: 0 });
     expect(executeBatch(b, [{ op: 'placeEmpty', cell: [1, 0, 0], name: 'Socket' }])).toMatchObject({ ok: false, errorIndex: 0 });
     const imported = readProject(toProjectFile(b));
     const loaded = new VoxelBuilder(imported.world);
     loaded.importMaterials(imported.materialSeeds);
     expect(executeBatch(loaded, [
+      { op: 'setProjectSettings', connectivity: 'floating' },
       { op: 'editEmpty', cell: empty, name: 'Changed' },
-      { op: 'clearOrigin' },
+      { op: 'clearMirrorOrigin' },
       { op: 'move', box: [0, 0, 0, 0, 0, 0], offset: empty, protect: false },
-    ])).toMatchObject({ ok: false, errorIndex: 2, stats: { placed: 0, removed: 0 } });
+      { op: 'setMirrorOrigin', cell: empty },
+    ])).toMatchObject({ ok: false, errorIndex: 4, stats: { placed: 0, removed: 0 } });
     expect(loaded.nameAt(0, 0, 0)).toBe('stone');
     expect(loaded.idAt(2, 0, 0)).toBe(0);
-    expect(toProjectFile(loaded).markers).toEqual(before);
-    expect(imported.markers).toEqual(before);
-    expect(executeBatch(loaded, [
-      { op: 'removeEmpty', cell: empty }, { op: 'clearOrigin' },
-      { op: 'move', box: [0, 0, 0, 0, 0, 0], offset: empty },
-    ]).ok).toBe(true);
+    expect(imported).toMatchObject({ settings, markers: before });
+    expect(executeBatch(loaded, [{ op: 'mirror', box: [0, 0, 0, 2, 0, 0], axis: 'x' }]).ok).toBe(true);
     expect(loaded.nameAt(2, 0, 0)).toBe('stone');
-    expect(toProjectFile(loaded).markers).toEqual({ origin: null, empties: [] });
+    expect(toProjectFile(loaded)).toMatchObject({ settings, markers: before });
+    expect(executeBatch(loaded, [
+      { op: 'removeEmpty', cell: empty }, { op: 'clearOrigin' }, { op: 'clearMirrorOrigin' },
+    ]).ok).toBe(true);
+    expect(toProjectFile(loaded).markers).toEqual({ origin: null, mirrorOrigin: null, empties: [] });
   });
 
   it('roundtrips editor IDs, settings and selected hotbar, and stays editable by Chinese material name', () => {

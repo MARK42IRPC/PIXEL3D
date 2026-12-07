@@ -1,5 +1,10 @@
 export type MarkerCell = [number, number, number];
-export type MarkerTool = 'empty' | 'origin';
+export const MARKER_TOOLS = ['empty', 'origin', 'mirror'] as const;
+export type MarkerTool = typeof MARKER_TOOLS[number];
+export type GridCenterMode = 'odd' | 'even';
+export type Connectivity = 'faces' | 'edges' | 'floating';
+export const MIRROR_FACINGS = ['normal', '+x', '-x', '+y', '-y', '+z', '-z'] as const;
+export type MirrorFacing = typeof MIRROR_FACINGS[number];
 
 export interface EmptyMarker {
   name: string;
@@ -7,10 +12,15 @@ export interface EmptyMarker {
   forward: MarkerCell;
   /** Local XYZ Euler angles in degrees, relative to the snapped forward. */
   rotation?: MarkerCell;
+  /** Per-axis half-cell offset in world axes; omitted means the cell center. */
+  anchor?: MarkerCell;
 }
 
 export interface SceneMarkers {
   origin: MarkerCell | null;
+  mirrorOrigin?: MarkerCell | null;
+  /** Face hit at placement, used when mirror facing is set to normal. */
+  mirrorForward?: MarkerCell;
   empties: readonly EmptyMarker[];
 }
 
@@ -64,8 +74,44 @@ export function isMarkerRotation(value: unknown): value is MarkerCell {
     && Number.isFinite(value[1]) && Number.isFinite(value[2]);
 }
 
-export function getExportOrigin(markers?: SceneMarkers): MarkerCell {
-  return markers?.origin ? markerCenter(markers.origin) : [0, 0, 0];
+export function getEmptyMarkerPosition({ cell, anchor }: EmptyMarker): MarkerCell {
+  const [x, y, z] = markerCenter(cell);
+  return anchor ? [x + anchor[0] / 2, y + anchor[1] / 2, z + anchor[2] / 2] : [x, y, z];
+}
+
+export function getExportOrigin(markers?: SceneMarkers, mode: GridCenterMode = 'odd'): MarkerCell {
+  return markers?.origin ? gridCenter(markers.origin, mode) : [0, 0, 0];
+}
+
+export function getMirrorCenter(markers?: SceneMarkers, mode: GridCenterMode = 'odd'): MarkerCell {
+  return gridCenter(markers?.mirrorOrigin ?? [0, 0, 0], mode);
+}
+
+export function isMirrorFacing(value: unknown): value is MirrorFacing {
+  return MIRROR_FACINGS.some((facing) => facing === value);
+}
+
+const MIRROR_DIRECTIONS: Record<Exclude<MirrorFacing, 'normal'>, MarkerCell> = {
+  '+x': [1, 0, 0], '-x': [-1, 0, 0],
+  '+y': [0, 1, 0], '-y': [0, -1, 0],
+  '+z': [0, 0, 1], '-z': [0, 0, -1],
+};
+
+export function resolveMirrorFacing(facing: MirrorFacing = 'normal', normal?: readonly number[]): MarkerCell {
+  return facing === 'normal' ? snapMarkerForward(normal ?? [0, 0, 1]) : [...MIRROR_DIRECTIONS[facing]];
+}
+
+/** No origin keeps the legacy world basis, regardless of the placement setting. */
+export function getMirrorForward(markers?: SceneMarkers, facing?: MirrorFacing): MarkerCell {
+  return markers?.mirrorOrigin ? resolveMirrorFacing(facing, markers.mirrorForward) : [0, 0, 1];
+}
+
+function gridCenter(cell: MarkerCell, mode: GridCenterMode): MarkerCell {
+  return mode === 'even' ? [...cell] : markerCenter(cell);
+}
+
+export function isMarkerAnchor(value: unknown): value is MarkerCell {
+  return isMarkerCell(value) && value.every((component) => Math.abs(component) <= 1);
 }
 
 export function isMarkerCell(value: unknown): value is MarkerCell {
@@ -73,8 +119,8 @@ export function isMarkerCell(value: unknown): value is MarkerCell {
     && Number.isSafeInteger(value[1]) && Number.isSafeInteger(value[2]);
 }
 
-export function sameMarkerCell(a: MarkerCell | null, b: MarkerCell): boolean {
-  return a !== null && a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
+export function sameMarkerCell(a: MarkerCell | null | undefined, b: MarkerCell): boolean {
+  return a != null && a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
 }
 
 export function markerCellKey(x: number, y: number, z: number): string {
@@ -83,7 +129,8 @@ export function markerCellKey(x: number, y: number, z: number): string {
 
 export function hasMarkerAt(markers: SceneMarkers, x: number, y: number, z: number): boolean {
   const cell: MarkerCell = [x, y, z];
-  return sameMarkerCell(markers.origin, cell) || markers.empties.some((marker) => sameMarkerCell(marker.cell, cell));
+  return sameMarkerCell(markers.origin, cell) || sameMarkerCell(markers.mirrorOrigin, cell)
+    || markers.empties.some((marker) => sameMarkerCell(marker.cell, cell));
 }
 
 export function normalizeEmptyMarkerName(value: string): string {

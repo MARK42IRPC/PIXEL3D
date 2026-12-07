@@ -1,4 +1,4 @@
-import { NO_MIRROR, mirrorPositions, type MirrorAxes } from './mirror';
+import { NO_MIRROR, createMirrorPositionMapper, type MirrorAxes, type MirrorPositionMapper } from './mirror';
 
 export const CURVE_MODES = ['linear', 'bezier', 'catmull-rom'] as const;
 export type CurveMode = typeof CURVE_MODES[number];
@@ -46,7 +46,8 @@ export function rasterizeCurve(
   points: readonly (readonly [number, number, number])[],
   mode: CurveMode,
   radius: number,
-  mirror: MirrorAxes = NO_MIRROR,
+  mirror: MirrorAxes | MirrorPositionMapper = NO_MIRROR,
+  mirrorCenter?: readonly [number, number, number],
 ): CurveRaster {
   const limited = (): CurveRaster => ({ cells: [], limited: true });
   if (points.length > CURVE_MAX_POINTS || !points.every(isCurvePoint)) return limited();
@@ -60,7 +61,7 @@ export function rasterizeCurve(
   const seen = new Set<string>();
   const cells: CurvePoint[] = [];
   const offsets = sphereOffsets[clampCurveRadius(radius)];
-  const mirrored = mirror.x || mirror.y || mirror.z;
+  const mirrorCopies = typeof mirror === 'function' ? mirror : createMirrorPositionMapper(mirror, mirrorCenter);
   let stampVisits = 0;
   let lineSteps = 0;
   let subdivisions = 0;
@@ -73,8 +74,8 @@ export function rasterizeCurve(
     if (stampVisits > MAX_STAMP_VISITS) return false;
     for (const [dx, dy, dz] of offsets) {
       const tx = x + dx, ty = y + dy, tz = z + dz;
-      if (mirrored) {
-        for (const [mx, my, mz] of mirrorPositions(tx, ty, tz, mirror)) {
+      if (mirrorCopies) {
+        for (const [mx, my, mz] of mirrorCopies(tx, ty, tz)) {
           if (!addCell(mx, my, mz)) return false;
         }
       } else if (!addCell(tx, ty, tz)) return false;

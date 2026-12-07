@@ -5,6 +5,7 @@ import { boxContains, boxFrom, unionBox } from '../geometry';
 import { mulberry32, valueNoise3, hashString } from '../noise';
 import { discCells, ellipsoidCells, lineCells } from '../shapes';
 import { makeMask } from '../terrain';
+import { isRandomPlacementActive, normalizeRandomPlacement, placementKey, randomPlacementMoves, type RandomPlacementSettings } from '../../core/randomPlacement';
 import { hash3, hashSeed, waterMaterial, type LandscapeResult } from './landscape';
 
 /**
@@ -102,6 +103,8 @@ export interface TreeParams {
   lean?: number;
   /** Foliage density multiplier on cluster radius. */
   fill?: number;
+  /** Optional shared placement jitter on the crown surface, never on structural wood. */
+  foliageOffset?: Omit<RandomPlacementSettings, 'enabled'>;
 }
 
 const TREE_DEFAULTS = {
@@ -280,12 +283,19 @@ export function buildTree(builder: VoxelBuilder, params: TreeParams): RecipeResu
     }
   }
 
+  const offset = normalizeRandomPlacement({ ...params.foliageOffset, enabled: !!params.foliageOffset });
+  const jitter = isRandomPlacementActive(offset);
+  const canopy = new Map<string, { cell: Vec3; material: string }>();
+  const addLeaf = (cell: Vec3, material: string) => {
+    if (jitter) canopy.set(placementKey(cell), { cell, material });
+    else collector.add(cell, material);
+  };
   const airiness = params.airiness ?? TREE_DEFAULTS.airiness;
   for (const cluster of plan.foliage) {
     // Weld: without this, a clump whose centre sits a few cells off the branch
     // tip can be separated by the noise erosion and hang in the air.
     for (const cell of lineCells(cluster.link, cluster.center, 1.3)) {
-      collector.add(cell, leafDeep);
+      addLeaf(cell, leafDeep);
     }
     for (const cell of ellipsoidCells(cluster.center, cluster.radii, {
       noise: cluster.noise ?? 0.55 + airiness * 0.5,
@@ -304,10 +314,28 @@ export function buildTree(builder: VoxelBuilder, params: TreeParams): RecipeResu
       else material = leafDeep;
       if (heightFraction > 0.45 && noise > 0.3) material = leafLight;
       if (heightFraction < -0.4 || (rim > 0.85 && noise < 0.5)) material = leafDeep;
-      collector.add(cell, material);
+      addLeaf(cell, material);
     }
   }
 
+  if (jitter) {
+    const faceSteps: Vec3[] = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+    const neighbors = ([x, y, z]: readonly [number, number, number]): Vec3[] =>
+      faceSteps.map(([dx, dy, dz]) => [x + dx, y + dy, z + dz]);
+    const fringe = [...canopy.values()].filter(({ cell }) =>
+      neighbors(cell).filter((point) => canopy.has(placementKey(point))).length < 4);
+    const fringeKeys = new Set(fringe.map(({ cell }) => placementKey(cell)));
+    // Keep the woody structure and dense foliage in place; migrated leaves must touch the crown.
+    const moves = randomPlacementMoves(fringe.map(({ cell }) => cell), offset, seed, (target) =>
+      !canopy.has(placementKey(target)) && builder.idAt(...target) === 0 && neighbors(target).some((point) => {
+        const key = placementKey(point);
+        return canopy.has(key) && !fringeKeys.has(key);
+      }));
+    for (const { cell, material } of canopy.values()) {
+      const target = moves.get(placementKey(cell));
+      collector.add(target ? [...target] : cell, material);
+    }
+  }
   const result = collector.commit(builder);
   result.label = `树 @${plan.base.join(',')} 高 ${plan.height}`;
   return result;

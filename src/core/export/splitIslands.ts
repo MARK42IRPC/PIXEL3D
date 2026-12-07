@@ -1,4 +1,4 @@
-import type { EmptyMarker } from '../markers';
+import { getEmptyMarkerPosition, type Connectivity, type EmptyMarker } from '../markers';
 import type { ProjectData } from '../serialize';
 import { CHUNK_SIZE } from '../constants';
 import { VoxelWorld, type VoxelBounds } from '../voxelWorld';
@@ -16,11 +16,15 @@ export interface SplitPart {
   project: ProjectData;
 }
 
-export function assertMarkerExportIsland({ world, markers }: Pick<ProjectData, 'world' | 'markers'>): void {
+export function assertMarkerExportIsland({ world, markers, settings }: Pick<ProjectData, 'world' | 'markers'> & Partial<Pick<ProjectData, 'settings'>>): void {
   if (!markers?.origin && !markers?.empties.length) return;
-  const chunk = world.chunks.values().next().value;
-  const first = chunk?.material.findIndex((material) => material !== 0) ?? -1;
-  if (!chunk || first < 0) throw new Error('存在场景标记时，导出要求恰好一个六面连通的体素孤岛（当前没有体素）');
+  if (!world.voxelCount) throw new Error('存在场景标记时，导出至少需要一个体素（当前没有体素）');
+  const connectivity = settings?.connectivity;
+  if (connectivity === 'floating') return;
+
+  const neighbors = neighborsFor(connectivity);
+  const chunk = world.chunks.values().next().value!;
+  const first = chunk.material.findIndex((material) => material !== 0);
   const side = CHUNK_SIZE;
   const seed: [number, number, number] = [
     chunk.cx * side + first % side,
@@ -31,7 +35,7 @@ export function assertMarkerExportIsland({ world, markers }: Pick<ProjectData, '
   const pending = [seed];
   while (pending.length) {
     const [x, y, z] = pending.pop()!;
-    for (const [dx, dy, dz] of NEIGHBORS) {
+    for (const [dx, dy, dz] of neighbors) {
       const nx = x + dx, ny = y + dy, nz = z + dz;
       if (!world.get(nx, ny, nz)) continue;
       const key = `${nx},${ny},${nz}`;
@@ -53,6 +57,25 @@ const NEIGHBORS: ReadonlyArray<readonly [number, number, number]> = [
 ];
 
 /**
+ * Connectivity rule for marked-asset export. Faces joins through shared
+ * faces only, edges also joins pieces that merely share an edge, and floating
+ * skips the check entirely (handled by the caller).
+ */
+function neighborsFor(connectivity: Connectivity | undefined): ReadonlyArray<readonly [number, number, number]> {
+  if (connectivity !== 'edges') return NEIGHBORS;
+  const edges: Array<readonly [number, number, number]> = [];
+  for (const a of [-1, 0, 1]) {
+    for (const b of [-1, 0, 1]) {
+      for (const c of [-1, 0, 1]) {
+        if (a === 0 && b === 0 && c === 0) continue;
+        if ((a === 0 ? 0 : 1) + (b === 0 ? 0 : 1) + (c === 0 ? 0 : 1) <= 2) edges.push([a, b, c]);
+      }
+    }
+  }
+  return edges;
+}
+
+/**
  * Splits a project into 6-connected voxel islands.
  *
  * Each island keeps its original world coordinates so that importing all parts
@@ -66,6 +89,7 @@ const NEIGHBORS: ReadonlyArray<readonly [number, number, number]> = [
  * with the nearest voxel center, with ties going to the first part.
  */
 export function splitProjectByIslands(project: ProjectData): SplitPart[] {
+  const neighbors = neighborsFor(project.settings.connectivity);
   const xs: number[] = [];
   const ys: number[] = [];
   const zs: number[] = [];
@@ -122,7 +146,7 @@ export function splitProjectByIslands(project: ProjectData): SplitPart[] {
       if (cy > maxY) maxY = cy;
       if (cz > maxZ) maxZ = cz;
 
-      for (const [dx, dy, dz] of NEIGHBORS) {
+      for (const [dx, dy, dz] of neighbors) {
         const next = indexByCoord.get(`${cx + dx},${cy + dy},${cz + dz}`);
         if (next === undefined || visited[next]) continue;
         visited[next] = 1;
@@ -193,7 +217,7 @@ export function splitProjectByIslands(project: ProjectData): SplitPart[] {
         materials: project.materials,
         hotbar: project.hotbar,
         world,
-        ...(markers && { markers: { origin: markers.origin, empties: emptiesByIsland.get(i) ?? [] } }),
+        ...(markers && { markers: { ...markers, empties: emptiesByIsland.get(i) ?? [] } }),
       },
     };
   });

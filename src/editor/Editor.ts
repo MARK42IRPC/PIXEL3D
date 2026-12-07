@@ -18,6 +18,11 @@ import {
 import { HISTORY_LIMIT, History, type VoxelChange } from '../core/history';
 import {
   EMPTY_MARKERS,
+  MARKER_TOOLS,
+  getMirrorCenter,
+  getMirrorForward,
+  isMirrorFacing,
+  isMarkerAnchor,
   isMarkerCell,
   isMarkerRotation,
   markerCellKey,
@@ -27,6 +32,7 @@ import {
   snapMarkerForward,
   type MarkerCell,
   type MarkerTool,
+  type MirrorFacing,
   type SceneMarkers,
 } from '../core/markers';
 import { DEFAULT_PREVIEW_SETTINGS, type PreviewSettings } from '../core/placementPreview';
@@ -44,14 +50,15 @@ import {
   type MaterialDef,
   type MaterialRandomization,
 } from '../core/materials';
-import { emptyProject, parseProject, serializeProject, type ProjectData } from '../core/serialize';
+import { emptyProject, parseProject, serializeProject, type ProjectData, type ProjectSettings } from '../core/serialize';
 import type { VoxelWorld } from '../core/voxelWorld';
 import type { TimelapseFrame } from '../core/timelapse';
 import { TimelapseCapture } from '../render/timelapseCapture';
 import { buildDemoScene } from './demo';
 import { VoxelRenderer, type CameraMode, type VoxelHit, type VoxelRendererOptions } from '../render/VoxelRenderer';
 import type { HdriPreset } from '../render/environment';
-import { NO_MIRROR, mirrorPositions, type MirrorAxes } from '../core/mirror';
+import { NO_MIRROR, createMirrorPositionMapper, mirrorAxesInWorld, type MirrorAxes, type MirrorPositionMapper } from '../core/mirror';
+import { DEFAULT_RANDOM_PLACEMENT, isRandomPlacementActive, normalizeRandomPlacement, placementKey, randomPlacementMoves, type RandomPlacementSettings } from '../core/randomPlacement';
 import {
   CURVE_MAX_POINTS,
   CURVE_MODES,
@@ -93,8 +100,10 @@ export interface EditorSnapshot {
   hdri: HdriPreset;
   mirror: MirrorAxes;
   projectName: string;
+  settings: ProjectSettings;
   markers: SceneMarkers;
   markerTool: MarkerTool | null;
+  markerHotbar: boolean;
   materials: MaterialDef[];
   hotbar: HotbarState;
   activeMaterial: MaterialDef;
@@ -104,6 +113,7 @@ export interface EditorSnapshot {
   /** Build tool state, mirrored into the HUD and the L size panel. */
   brush: BrushState;
   preview: PreviewSettings;
+  randomPlacement: RandomPlacementSettings;
   /** Axis the stamp currently uses, already resolved from the aimed normal. */
   brushAxis: BrushAxis;
   /** Growth direction along that axis: +1 towards larger coordinates. */
@@ -160,8 +170,11 @@ export class Editor {
   private mirror: MirrorAxes = { ...NO_MIRROR };
   private brush: BrushState = { ...DEFAULT_BRUSH };
   private preview: PreviewSettings = { ...DEFAULT_PREVIEW_SETTINGS };
+  private randomPlacement: RandomPlacementSettings = { ...DEFAULT_RANDOM_PLACEMENT };
+  private placementSeed = Math.floor(Math.random() * 0x100000000);
   private brushSizeOpen = false;
   private markerTool: MarkerTool | null = null;
+  private markerSlot = 0;
   private markerCells = new Set<string>();
   private curveEnabled = false;
   private curveMode: CurveMode = 'linear';
@@ -310,8 +323,10 @@ export class Editor {
       hdri: this.hdri,
       mirror: { ...this.mirror },
       projectName: this.project.name,
+      settings: this.project.settings,
       markers: this.project.markers ?? EMPTY_MARKERS,
       markerTool: this.markerTool,
+      markerHotbar: this.markerTool !== null,
       materials: this.project.materials,
       hotbar: this.project.hotbar,
       activeMaterial: active,
@@ -320,6 +335,7 @@ export class Editor {
       canRedo: this.history.canRedo,
       brush: { ...this.brush },
       preview: this.preview,
+      randomPlacement: this.randomPlacement,
       brushAxis: this.currentBrushDirection().axis,
       brushSign: this.currentBrushDirection().sign,
       brushLabel: brushSummary(
@@ -333,7 +349,7 @@ export class Editor {
         this.currentBrushDirection().axis,
       ),
       brushSizeOpen: this.brushSizeOpen,
-      curve: { enabled: this.curveEnabled, mode: this.curveMode, radius: this.curveRadius, points: this.curvePoints },
+      curve: { enabled: this.isCurvePlacement(), mode: this.curveMode, radius: this.curveRadius, points: this.curvePoints },
       historyDepth: this.history.depth,
       voxelCount: this.project.world.voxelCount,
       chunkCount: this.project.world.chunks.size,
@@ -360,11 +376,12 @@ export class Editor {
    * and any scripting hook share exactly one implementation.
    */
   applyEdit(action: 'place' | 'destroy', x: number, y: number, z: number, normal?: CurvePoint): void {
-    this.applyEditCells(action, action === 'place' ? this.previewCells(x, y, z, normal) : this.stampCells(x, y, z, normal));
+    const changed = this.applyEditCells(action, action === 'place' ? this.previewCells(x, y, z, normal) : this.stampCells(x, y, z, normal));
+    if (changed && action === 'place') this.placementSeed++;
   }
 
   private handleRendererEdit(action: 'place' | 'destroy', x: number, y: number, z: number, normal?: CurvePoint): void {
-    if (!this.curveEnabled) {
+    if (!this.isCurvePlacement()) {
       this.applyEdit(action, x, y, z, normal);
     } else if (action === 'place') {
       this.appendCurvePoint([x, y, z]);
@@ -373,7 +390,7 @@ export class Editor {
     }
   }
 
-  private applyEditCells(action: 'place' | 'destroy', cells: readonly CurvePoint[]): void {
+  private applyEditCells(action: 'place' | 'destroy', cells: readonly CurvePoint[]): boolean {
     const material = action === 'place' ? this.activeMaterial.id : 0;
     let changed = false;
     for (const [tx, ty, tz] of cells) {
@@ -395,23 +412,34 @@ export class Editor {
       if (this.curveEnabled) this.updateCurvePlacement();
       else this.schedule();
     }
+    return changed;
   }
 
   setMarkerTool(tool: MarkerTool | null): void {
     if (tool === this.markerTool) return;
     this.commitStroke();
-    if (tool && this.curveEnabled) this.setCurvePlacement(false);
     this.markerTool = tool;
+    if (tool) this.markerSlot = MARKER_TOOLS.indexOf(tool);
     this.renderer?.setMarkerTool(tool);
     this.schedule();
   }
 
+  toggleMarkerHotbar(): void {
+    this.setMarkerTool(this.markerTool ? null : MARKER_TOOLS[this.markerSlot]);
+  }
+
+  selectMarkerSlot(index: number): void {
+    const tool = MARKER_TOOLS[index];
+    if (tool) this.setMarkerTool(tool);
+  }
+
   placeMarker(x: number, y: number, z: number, forward: readonly number[] = [0, 0, 1]): boolean {
     const cell: MarkerCell = [x, y, z];
-    if (!this.markerTool || !isMarkerCell(cell) || !this.isFreeCell(x, y, z)) return false;
+    if (!this.markerTool || !isMarkerCell(cell) || this.markerCells.has(markerCellKey(...cell))) return false;
     const markers = this.project.markers ?? EMPTY_MARKERS;
-    if (this.markerTool === 'origin') {
-      return this.commitMarkers({ ...markers, origin: cell });
+    if (this.markerTool === 'origin') return this.commitMarkers({ ...markers, origin: cell });
+    if (this.markerTool === 'mirror') {
+      return this.commitMarkers({ ...markers, mirrorOrigin: cell, mirrorForward: snapMarkerForward(forward) });
     }
     const name = nextEmptyMarkerName(new Set(markers.empties.map((marker) => marker.name)));
     return this.commitMarkers({
@@ -424,6 +452,10 @@ export class Editor {
     const markers = this.project.markers ?? EMPTY_MARKERS;
     if (!this.markerCells.has(markerCellKey(...cell))) return false;
     if (sameMarkerCell(markers.origin, cell)) return this.commitMarkers({ ...markers, origin: null });
+    if (sameMarkerCell(markers.mirrorOrigin, cell)) {
+      const { mirrorForward: _forward, ...remaining } = markers;
+      return this.commitMarkers({ ...remaining, mirrorOrigin: null });
+    }
     return this.commitMarkers({ ...markers, empties: markers.empties.filter((marker) => !sameMarkerCell(marker.cell, cell)) });
   }
 
@@ -431,7 +463,7 @@ export class Editor {
     return this.updateEmptyMarker(cell, { name });
   }
 
-  updateEmptyMarker(cell: MarkerCell, patch: { name?: string; rotation?: MarkerCell }): boolean {
+  updateEmptyMarker(cell: MarkerCell, patch: { name?: string; rotation?: MarkerCell; anchor?: MarkerCell }): boolean {
     const markers = this.project.markers ?? EMPTY_MARKERS;
     const index = markers.empties.findIndex((marker) => sameMarkerCell(marker.cell, cell));
     if (index < 0) return false;
@@ -442,10 +474,16 @@ export class Editor {
     const rotation = patch.rotation;
     if (rotation !== undefined && !isMarkerRotation(rotation)) return false;
     const rotationChanged = rotation !== undefined && !sameMarkerCell(marker.rotation ?? [0, 0, 0], rotation);
-    if (name === marker.name && !rotationChanged) return false;
+    const anchor = patch.anchor;
+    if (anchor !== undefined && !isMarkerAnchor(anchor)) return false;
+    const anchorChanged = anchor !== undefined && !sameMarkerCell(marker.anchor ?? [0, 0, 0], anchor);
+    if (name === marker.name && !rotationChanged && !anchorChanged) return false;
 
     const empties = [...markers.empties];
-    empties[index] = { ...marker, name, ...(rotationChanged ? { rotation: [...rotation] } : {}) };
+    empties[index] = { ...marker, name,
+      ...(rotationChanged ? { rotation: [...rotation] } : {}),
+      ...(anchorChanged ? { anchor: [...anchor] } : {}),
+    };
     return this.commitMarkers({ ...markers, empties });
   }
 
@@ -459,24 +497,24 @@ export class Editor {
 
   private refreshMarkers(): void {
     this.curveCache = null;
-    this.renderer?.setMarkers(this.project.markers ?? EMPTY_MARKERS);
+    this.renderer?.setMarkers(this.project.markers ?? EMPTY_MARKERS, this.project.settings);
     this.renderer?.updateGhost();
     this.schedule();
   }
 
   private setSceneMarkers(markers: SceneMarkers): void {
-    this.project.markers = markers.origin || markers.empties.length ? markers : undefined;
+    this.project.markers = markers.origin || markers.mirrorOrigin || markers.empties.length ? markers : undefined;
     this.markerCells = new Set(markers.empties.map((marker) => markerCellKey(...marker.cell)));
     if (markers.origin) this.markerCells.add(markerCellKey(...markers.origin));
+    if (markers.mirrorOrigin) this.markerCells.add(markerCellKey(...markers.mirrorOrigin));
   }
 
   private isFreeCell(x: number, y: number, z: number): boolean {
-    return this.project.world.get(x, y, z) === 0
-      && (this.markerCells.size === 0 || !this.markerCells.has(markerCellKey(x, y, z)));
+    return this.project.world.get(x, y, z) === 0;
   }
 
   isCurvePlacement(): boolean {
-    return this.curveEnabled;
+    return this.curveEnabled && !this.markerTool;
   }
 
   getCurvePoints(): readonly CurvePoint[] {
@@ -484,10 +522,10 @@ export class Editor {
   }
 
   setCurvePlacement(enabled: boolean): void {
+    if (enabled && this.markerTool) this.setMarkerTool(null);
     if (enabled === this.curveEnabled) return;
     this.commitStroke();
     this.curveEnabled = enabled;
-    if (enabled) this.setMarkerTool(null);
     this.curvePoints = [];
     this.updateCurvePlacement();
   }
@@ -506,7 +544,7 @@ export class Editor {
   }
 
   appendCurvePoint(point: CurvePoint): boolean {
-    if (!this.curveEnabled || !isCurvePoint(point) || sameCurvePoint(this.curvePoints.at(-1), point)) return false;
+    if (!this.isCurvePlacement() || !isCurvePoint(point) || sameCurvePoint(this.curvePoints.at(-1), point)) return false;
     if (this.curvePoints.length === CURVE_MAX_POINTS) {
       this.flash(`控制点数量已达上限 ${CURVE_MAX_POINTS}`);
       return false;
@@ -517,7 +555,7 @@ export class Editor {
   }
 
   removeLastCurvePoint(): boolean {
-    if (!this.curvePoints.length) return false;
+    if (!this.isCurvePlacement() || !this.curvePoints.length) return false;
     this.curvePoints = this.curvePoints.slice(0, -1);
     this.updateCurvePlacement();
     return true;
@@ -538,7 +576,7 @@ export class Editor {
   }
 
   private commitCurve(action: 'place' | 'destroy', options?: EditOptions): number {
-    if (!this.curveEnabled || !this.curvePoints.length) return 0;
+    if (!this.isCurvePlacement() || !this.curvePoints.length) return 0;
     const { raster, cells } = this.getCurveRaster(null);
     if (raster.limited) {
       this.flash('曲线范围过大，请缩小半径或移除控制点');
@@ -556,6 +594,7 @@ export class Editor {
       changes.push({ x, y, z, before, after });
     }
     this.history.push(changes);
+    if (placing && changes.length) this.placementSeed++;
     this.cancelCurvePlacement();
     if (changes.length) this.captureTimelapse(placing ? '手动 · 放置曲线' : '手动 · 消除曲线', changes, options);
     return changes.length;
@@ -571,8 +610,8 @@ export class Editor {
     }
     if (this.curveCache && sameCurvePoint(this.curveCache.anchor ?? undefined, anchor ?? undefined)) return this.curveCache;
     const points = anchor ? [...this.curvePoints, anchor] : this.curvePoints;
-    const raster = rasterizeCurve(points, this.curveMode, this.curveRadius, this.mirror);
-    const cells = raster.cells.filter(([x, y, z]) => this.isFreeCell(x, y, z));
+    const raster = rasterizeCurve(points, this.curveMode, this.curveRadius, this.mirrorPositionMapper());
+    const cells = this.placementCells(raster.cells);
     return this.curveCache = { anchor, points, raster, cells };
   }
 
@@ -597,11 +636,12 @@ export class Editor {
       [x, y, z],
       sign,
     );
-    if (!this.mirror.x && !this.mirror.y && !this.mirror.z) return cells;
-    const out: Array<[number, number, number]> = [];
+    const mirrorCopies = this.mirrorPositionMapper();
+    if (!mirrorCopies) return cells;
+    const out: CurvePoint[] = [];
     const seen = new Set<string>();
     for (const [cx, cy, cz] of cells) {
-      for (const [mx, my, mz] of mirrorPositions(cx, cy, cz, this.mirror)) {
+      for (const [mx, my, mz] of mirrorCopies(cx, cy, cz)) {
         const key = `${mx},${my},${mz}`;
         if (seen.has(key)) continue;
         seen.add(key);
@@ -613,7 +653,37 @@ export class Editor {
 
   /** Cells the current brush would write for the aimed cell, for the preview. */
   previewCells(x: number, y: number, z: number, normal?: CurvePoint): CurvePoint[] {
-    return this.stampCells(x, y, z, normal).filter(([tx, ty, tz]) => this.isFreeCell(tx, ty, tz));
+    return this.placementCells(this.stampCells(x, y, z, normal));
+  }
+
+  private placementCells(cells: readonly CurvePoint[]): CurvePoint[] {
+    const free = cells.filter(([x, y, z]) => this.isFreeCell(x, y, z));
+    if (!isRandomPlacementActive(this.randomPlacement)) return free;
+    const copies = this.mirrorPositionMapper();
+    const moves = randomPlacementMoves(free, this.randomPlacement, this.placementSeed, (point) =>
+      this.isFreeCell(...point) && !this.markerCells.has(markerCellKey(...point)), copies);
+    if (!copies) return free.map((cell): CurvePoint => {
+      const target = moves.get(placementKey(cell));
+      return target ? [...target] : cell;
+    });
+
+    const result: CurvePoint[] = [];
+    const seen = new Set<string>();
+    for (const cell of free) {
+      if (seen.has(placementKey(cell))) continue;
+      for (const copy of copies(...cell)) seen.add(placementKey(copy));
+      const target = moves.get(placementKey(cell));
+      if (target) result.push(...copies(...target));
+      else result.push(...copies(...cell).filter(([x, y, z]) => this.isFreeCell(x, y, z)));
+    }
+    return result;
+  }
+
+  setRandomPlacement(patch: Partial<RandomPlacementSettings>): void {
+    this.randomPlacement = normalizeRandomPlacement({ ...this.randomPlacement, ...patch });
+    this.curveCache = null;
+    this.renderer?.setBrush(this.brush);
+    this.schedule();
   }
 
   setPreviewSettings(patch: Partial<PreviewSettings>): void {
@@ -792,7 +862,7 @@ export class Editor {
     this.curveCache = null;
     this.renderer?.setWorld(this.project.world);
     this.renderer?.setMaterials(this.project.materials);
-    this.renderer?.setMarkers(this.project.markers ?? EMPTY_MARKERS);
+    this.renderer?.setMarkers(this.project.markers ?? EMPTY_MARKERS, this.project.settings);
     this.renderer?.refreshAll();
     this.schedule();
   }
@@ -811,6 +881,11 @@ export class Editor {
 
   cycleHotbar(delta: number): void {
     const active = (this.project.hotbar.active + delta + HOTBAR_SIZE) % HOTBAR_SIZE;
+    if (this.markerTool) {
+      const count = MARKER_TOOLS.length;
+      this.selectMarkerSlot(((this.markerSlot + delta) % count + count) % count);
+      return;
+    }
     this.selectSlot(active);
   }
 
@@ -1004,15 +1079,49 @@ export class Editor {
   }
 
   setMirrorAxis(axis: keyof MirrorAxes, enabled: boolean): void {
-    if (this.mirror[axis] === enabled) return;
-    this.mirror = { ...this.mirror, [axis]: enabled };
+    if (!!this.mirror[axis] === enabled) return;
+    this.setMirrorAxes({ ...this.mirror, [axis]: enabled });
+  }
+
+  /** Replaces the mirror generator selection with one preview update. */
+  setMirrorAxes(axes: MirrorAxes): void {
+    this.mirror = { ...axes };
     this.updateCurvePlacement();
     if (!this.curveEnabled) this.renderer?.setBrush(this.brush);
   }
 
+  setMirrorFacing(facing: MirrorFacing): void {
+    this.setProjectSettings({ mirrorFacing: facing });
+  }
+
+  /** Returns the original world cell and all of its unique mirror copies. */
+  mirrorCopies(x: number, y: number, z: number): MarkerCell[] {
+    return this.mirrorPositionMapper()?.(x, y, z) ?? [[x, y, z]];
+  }
+
+  private mirrorPositionMapper(): MirrorPositionMapper | undefined {
+    const { markers, settings } = this.project;
+    const worldAxes = mirrorAxesInWorld(this.mirror, getMirrorForward(markers, settings.mirrorFacing));
+    return createMirrorPositionMapper(worldAxes, getMirrorCenter(markers, settings.symmetryMode));
+  }
+
+  setProjectSettings(patch: Partial<ProjectSettings>): void {
+    const previous = this.project.settings;
+    const next = { ...previous, ...patch };
+    if (next.connectivity !== 'edges' && next.connectivity !== 'floating') next.connectivity = 'faces';
+    if (next.symmetryMode !== 'even') next.symmetryMode = 'odd';
+    if (next.originMode !== 'even') next.originMode = 'odd';
+    if (!isMirrorFacing(next.mirrorFacing)) delete next.mirrorFacing;
+    next.voxelSizeMm = clampNumber(next.voxelSizeMm, 0.1, 100);
+    this.project.settings = next;
+    if (previous.symmetryMode !== next.symmetryMode || previous.originMode !== next.originMode
+      || previous.mirrorFacing !== next.mirrorFacing) {
+      this.refreshMarkers();
+    } else this.schedule();
+  }
+
   setVoxelSizeMm(value: number): void {
-    this.project.settings.voxelSizeMm = clampNumber(value, 0.1, 100);
-    this.schedule();
+    this.setProjectSettings({ voxelSizeMm: value });
   }
 
   renameProject(name: string): void {
@@ -1066,6 +1175,7 @@ export class Editor {
     this.lastBefore.clear();
     this.setSceneMarkers(this.project.markers ?? EMPTY_MARKERS);
     this.markerTool = null;
+    this.markerSlot = 0;
     this.curveEnabled = false;
     this.curveMode = 'linear';
     this.curveRadius = 0;

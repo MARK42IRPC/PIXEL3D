@@ -3,6 +3,8 @@ import { boxFrom, normalizeBox, unionBox, type Box3, type Vec3 } from './geometr
 import { validateOp, MAX_BATCH_WORK, MAX_OPS } from './recipes/opSchema';
 import type { VoxelBuilder } from './builder';
 import { applyMarkerOp, type MarkerOp } from './markers';
+import { getAgentSettings, setAgentSettings } from './project';
+import type { ProjectSettings } from '../core/serialize';
 import { buildLandscape, type LandscapeParams, type LandscapeResult } from './recipes/landscape';
 import {
   buildPond, buildTree, buildLotusBloom, buildLotusPad, buildRock, buildReeds,
@@ -47,6 +49,7 @@ export type Op = { capture?: boolean; captureLabel?: string } & (
   | { op: 'flowers'; params: FlowerPatchParams }
   | { op: 'mushroom'; params: MushroomParams }
   | { op: 'path'; params: PathParams }
+  | ({ op: 'setProjectSettings' } & Partial<ProjectSettings>)
   | MarkerOp);
 
 export type OpMode = 'replace' | 'fill';
@@ -149,7 +152,19 @@ function runOp(builder: VoxelBuilder, op: Op, terrain: TerrainState | null, save
   let terrainOut: OpResult['terrain'];
 
   switch (op.op) {
-    case 'setOrigin': case 'clearOrigin': case 'placeEmpty': case 'editEmpty': case 'removeEmpty': {
+    case 'setProjectSettings': {
+      const settings = { ...getAgentSettings(builder.world) };
+      if (op.voxelSizeMm !== undefined) settings.voxelSizeMm = op.voxelSizeMm;
+      if (op.connectivity !== undefined) settings.connectivity = op.connectivity;
+      if (op.symmetryMode !== undefined) settings.symmetryMode = op.symmetryMode;
+      if (op.originMode !== undefined) settings.originMode = op.originMode;
+      if (op.mirrorFacing !== undefined) settings.mirrorFacing = op.mirrorFacing;
+      setAgentSettings(builder.world, settings);
+      result = { placed: 0, removed: 0, box: null };
+      break;
+    }
+    case 'setOrigin': case 'setMirrorOrigin': case 'clearOrigin': case 'clearMirrorOrigin':
+    case 'placeEmpty': case 'editEmpty': case 'removeEmpty': {
       applyMarkerOp(builder.world, op);
       result = { placed: 0, removed: 0, box: null };
       break;
@@ -537,10 +552,13 @@ export const OP_CATALOG: ReadonlyArray<{ op: string; what: string; args: string 
   { op: 'repaint', what: '仅给盒内已有体素换材质，可指定原材质', args: 'box,mat[,from,protect]' },
   { op: 'copy', what: '复制/线性阵列盒内非空体素', args: 'box,offset[,count,protect]' },
   { op: 'move', what: '移动盒内非空体素，支持源目标重叠', args: 'box,offset[,protect]' },
+  { op: 'setProjectSettings', what: '更新指定的工程设置', args: '[voxelSizeMm,connectivity(faces|edges|floating),symmetryMode(odd|even),originMode(odd|even),mirrorFacing(normal|+x|-x|+y|-y|+z|-z)]' },
   { op: 'setOrigin', what: '设置或移动场景原点标记', args: 'cell' },
   { op: 'clearOrigin', what: '清除场景原点标记', args: '' },
-  { op: 'placeEmpty', what: '放置空物体标记（rotation 为局部 XYZ 角度）', args: 'cell[,name,forward,rotation]' },
-  { op: 'editEmpty', what: '按坐标修改空物体名称和/或局部 XYZ 角度', args: 'cell[,name,rotation]' },
+  { op: 'setMirrorOrigin', what: '设置或移动编辑器镜像原点标记', args: 'cell [forward]' },
+  { op: 'clearMirrorOrigin', what: '清除编辑器镜像原点标记', args: '' },
+  { op: 'placeEmpty', what: '放置空物体标记（rotation 为局部 XYZ 角度）', args: 'cell[,name,forward,rotation,anchor]' },
+  { op: 'editEmpty', what: '按坐标修改空物体名称、局部 XYZ 角度或锚点', args: 'cell[,name,rotation,anchor]' },
   { op: 'removeEmpty', what: '按坐标移除空物体标记', args: 'cell' },
   { op: 'landscape', what: '地形：草坡/湖底/岸线/水/小径/(圆角)，仅填空格', args: '[origin,clip,params{size,base,seed,pond,streams,paths,mesas,plinth}]' },
   { op: 'pond', what: '重铺同批地形的水柱和池底', args: '[params{depth,refill,seed}]' },

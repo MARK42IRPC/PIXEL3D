@@ -10,6 +10,7 @@
 - 材质级 PBR 编辑（基础色 / 金属度 / 粗糙度 / 自发光 / 次表面量），修改立即作用于所有使用该材质的体素；自发光可超过 1，真实强度参与传播，仅在最终烘焙贴图合成时截断至 1
 - 放置随机化：色调 / 饱和度 / 明度 / 金属度 / 粗糙度 / 自发光 / 次表面七项 0–100% 滑杆，按世界坐标稳定生成逐体素差异
 - 建造笔刷：单点 / 长条 / 平面 / 球体 / 立方体，按 `B` 换形状、`R` 循环 7 种方向（跟随法线，或锁定 +X/-X/+Y/-Y/+Z/-Z），`C` 换锚点、`L` 调尺寸
+- 建造工具 → 随机化偏移放置：对单点、各形状笔刷和曲线共用；按边长 `2 × 随机核半径 + 1` 的空间区域，以概率选取待偏移方块。100% 尝试偏移所有待放置方块；目标受阻时保留原位。距离是最大偏移格数，可锁定 ±X／±Y／±Z，移除不受影响。
 - 每 5 分钟自动保存同一工程的最新快照到本地，按工程名保留 3 份，可从导出面板的自动保存列表恢复
 - 光栅化预览（PBR + 环境光 + 阴影 + AO + 次表面透光）
 - 光追预览（CPU 渐进路径追踪，brick DDA 加速，相机静止时累积）
@@ -63,11 +64,12 @@ npm run agent -- review --project artifacts/agent/my-pond --views sheet --footpr
 - 手动建模可在顶栏开启「录帧」，或按「下一帧」只记录下一次有效操作。画笔拖动以一次笔画为单位，撤销、重做和使用中的材质修改也能记录。
 - AI 建模时在单条操作加 `"capture": true`，可用 `"captureLabel"` 加一句说明。`apply --capture` 让批次默认抓帧，单条操作可用 `"capture": false` 跳过。多批次可共用 `--capture-focus x0,y0,z0,x1,y1,z1` 锁定取景范围。
 - 轴测 PNG 的底栏显示操作、方块数量和位置。帧保存在工程 JSON 中。浏览器「导出 → 延时摄影」可下载单帧或导出 WebM。自动快照仍只保存可编辑场景。
+- 选择「按总时长」并输入秒数，导出器会以 24 fps 尽量均匀地分配展示帧，每张图至少显示一帧。CLI 的 `--duration` 对应成片总时长。若要指定每秒播放几张图和末帧停留时间，可用 `--fps` 和 `--hold`。
 - CLI 可用 FFmpeg 导出 MP4，并把所有原始 PNG 一并导出。
 
 ```powershell
-npm run agent -- apply --project artifacts/agent/frost-swallow --file examples/scifi-frost-swallow/ops.json --fresh
-npm run agent -- export --project artifacts/agent/frost-swallow --kind timelapse --fps 2 --hold 3 --frames artifacts/agent/frost-swallow/frames
+npm run agent -- apply --project artifacts/agent/azure-ring --file examples/scifi-azure-ring/ops.json --fresh
+npm run agent -- export --project artifacts/agent/azure-ring --kind timelapse --duration 30 --frames artifacts/agent/azure-ring/frames
 ```
 
 ## 操作

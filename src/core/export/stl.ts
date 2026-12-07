@@ -33,7 +33,7 @@ export function exportStl(project: ProjectData, options: StlOptions = {}): { buf
 
   // Print space is Z-up: out(x, y, z) = (x, -z, y).
   const [originX, originY, originZ] = project.markers?.origin
-    ? getExportOrigin(project.markers)
+    ? getExportOrigin(project.markers, project.settings.originMode)
     : [
       options.center === false ? 0 : (bounds.min[0] + bounds.max[0] + 1) / 2,
       bounds.min[1],
