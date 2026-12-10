@@ -32,14 +32,14 @@ export async function startHarness({ logLevel = 'error' } = {}) {
     load: (id) => vite.ssrLoadModule(id),
     async openBrowser({ file, kind }) {
       if (activeHttp) throw new Error('当前 harness 已有浏览器任务');
-      if (kind !== 'studio' && kind !== 'glb') throw new Error('未知的浏览器页面');
+      if (kind !== 'studio' && kind !== 'glb' && kind !== 'bake') throw new Error('未知的浏览器页面');
       const source = file === undefined ? null : path.resolve(file);
       if (!source && kind === 'glb') throw new Error('GLB 回读需要输入文件');
       if (source && !(await stat(source)).isFile()) throw new Error('浏览器资源必须是普通文件');
       if (activeHttp) throw new Error('当前 harness 已有浏览器任务');
       const asset = `/__pixel3d_asset/${randomUUID()}/${kind === 'glb' ? 'model.glb' : 'model.json'}`;
       const entry = `/tools/agent/studio/${kind}.html`;
-      const script = `/tools/agent/studio/${kind === 'studio' ? 'studio' : 'glb-check'}.js`;
+      const script = kind === 'bake' ? null : `/tools/agent/studio/${kind === 'studio' ? 'studio' : 'glb-check'}.js`;
       const http = createHttpServer((req, res) => {
         const notFound = () => { if (!res.headersSent) res.writeHead(404).end(); };
         if (req.method !== 'GET' && req.method !== 'HEAD') return notFound();
@@ -54,12 +54,12 @@ export async function startHarness({ logLevel = 'error' } = {}) {
           void sendFile(req, res, path.join(ROOT, 'public', pathname.slice(1)), 'application/octet-stream').catch(notFound);
           return;
         }
-        // Source and dependency modules needed by these two pages only. In
-        // particular, never forward @fs, arbitrary public files or artifacts.
+        // Forward source modules and the fixed Vite client paths used by the
+        // headless pages and baking worker. Keep @fs and artifacts unreachable.
         const moduleRoute = /^\/src\/(?:[\w-]+\/)*[\w.-]+\.ts$/.test(pathname)
           || /^\/node_modules\/\.vite\/deps\/[\w.-]+\.js$/.test(pathname)
           || pathname === '/@vite/client' || pathname === '/@vite/env'
-          || pathname === '/node_modules/vite/dist/client/env.mjs';
+          || /^\/node_modules\/(?:\.pnpm\/vite@[\w@+._-]+\/node_modules\/)?vite\/dist\/client\/env\.mjs$/.test(pathname);
         if (pathname === entry) {
           // The headless pages need no Vite HTML/HMR injection.
           void sendFile(req, res, path.join(ROOT, entry.slice(1)), 'text/html; charset=utf-8').catch(notFound);

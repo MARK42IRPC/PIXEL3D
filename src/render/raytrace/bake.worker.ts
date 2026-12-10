@@ -20,7 +20,7 @@ worker.onmessage = async (event: MessageEvent<{ project: ProjectFile; name: stri
     worker.postMessage({ type: 'result', result: {
       buffer, report: baked.report, width: baked.albedo.width, height: baked.albedo.height,
       resolution: baked.texelsPerFace, charts: baked.atlas.charts.length, faces: baked.faceCount,
-      elapsedMs: performance.now() - started,
+      triangles: baked.mesh.indices.length / 3, bevel: baked.normal.bevelRatio, elapsedMs: performance.now() - started,
     } }, [buffer]);
   } catch (error) {
     worker.postMessage({ type: 'error', message: error instanceof Error ? error.message : String(error),

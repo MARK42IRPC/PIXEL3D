@@ -7,7 +7,7 @@ export interface BakeExportOptions extends BakeOptions { textureCompression?: Te
 
 export interface BakeExportResult {
   buffer: ArrayBuffer; report: BakeReport; width: number; height: number;
-  resolution: number; charts: number; faces: number; elapsedMs: number;
+  resolution: number; charts: number; faces: number; triangles: number; bevel: number; elapsedMs: number;
 }
 export class BakeExportError extends Error {
   constructor(message: string, public code: 'UNCONVERGED' | 'FAILED', public report?: BakeReport) { super(message); }

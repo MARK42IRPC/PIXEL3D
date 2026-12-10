@@ -83,6 +83,39 @@ describe('splitProjectByIslands', () => {
     expect(parts[104].tag).toBe('105');
   });
 
+  it('uses inspect numbering for selected exports under edge connectivity', () => {
+    const project = mkdtempSync(path.join(tmpdir(), 'pixel3d-split-selection-'));
+    const run = (...args: string[]) => JSON.parse(execFileSync(process.execPath, [cli, ...args, '--project', project, '--json'], {
+      cwd: root, encoding: 'utf8', timeout: 30_000,
+    }));
+    try {
+      const batch = path.join(project, 'ops.json');
+      const cells = [[64, 2, 0], [0, 7, 0], [-64, 0, 0], [-63, 1, 0], [32, 2, 0]];
+      writeFileSync(batch, JSON.stringify([
+        { op: 'setProjectSettings', connectivity: 'edges' },
+        ...cells.map((cell) => ({ op: 'box', a: cell, b: cell, mat: 'stone' })),
+      ]));
+      run('apply', '--file', batch);
+      const inspect = run('inspect', '--islands');
+      expect(inspect.islands.map(({ size, bounds }: { size: number; bounds: { min: number[] } }) => [size, bounds.min])).toEqual([
+        [2, [-64, 0, 0]], [1, [32, 2, 0]], [1, [64, 2, 0]], [1, [0, 7, 0]],
+      ]);
+      const outDir = path.join(project, 'selected');
+      const select = (parts: string) => run('export', '--kind', 'pixel3d', '--split', '--parts', parts, '--out', outDir);
+      expect(() => select('2,5')).toThrow();
+      expect(existsSync(outDir)).toBe(false);
+      expect(() => select('2,02')).toThrow();
+      expect(() => run('export', '--parts', '2')).toThrow();
+      const report = select('4,02');
+      expect(report).toMatchObject({ count: 2, parts: [inspect.islands[1], inspect.islands[3]].map(({ index, tag, bounds }: { index: number; tag: string; bounds: object }) => ({ index, tag, bounds })) });
+      expect(report.parts.map(({ file }: { file: string }) => path.basename(file))).toEqual([
+        `${inspect.name}-02.pixel3d.json`, `${inspect.name}-04.pixel3d.json`,
+      ]);
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
+  }, 60_000);
+
   it('exports split baked GLBs sequentially through the headless CLI --split option', () => {
     const parent = mkdtempSync(path.join(tmpdir(), 'pixel3d-split-'));
     const project = path.join(parent, 'scene');

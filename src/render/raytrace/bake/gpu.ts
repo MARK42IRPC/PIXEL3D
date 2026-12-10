@@ -39,7 +39,7 @@ export async function bakeRaytracedSurfaceGpu(project: ProjectData, options: Bak
   const data = [packed.voxels, new Uint8Array(packed.faceData), packed.lookup, packed.lightIds, new Uint8Array(packed.aliases)];
   const largest = Math.max(...data.map(d => d.byteLength), GPU_TILE_SIZE * STATE_WORDS * 4);
   if (largest > adapter.limits.maxStorageBufferBindingSize || largest > adapter.limits.maxBufferSize) {
-    throw new GpuBakeUnavailable('场景缓冲超过显卡 WebGPU 存储上限，保留精度并转 CPU');
+    throw new GpuBakeUnavailable('场景缓冲超过显卡 WebGPU 存储上限');
   }
   const device = await adapter.requestDevice({ requiredLimits: {
     maxStorageBufferBindingSize: Math.max(128 * 1024 * 1024, largest), maxBufferSize: Math.max(256 * 1024 * 1024, largest),

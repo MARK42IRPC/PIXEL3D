@@ -1,6 +1,9 @@
 import { CHUNK_SIZE, chunkCoord, localCoord, voxelIndex } from '../core/constants';
+import { markerCellKey } from '../core/markers';
 import { boxFrom, normalizeBox, unionBox, type Box3, type Vec3 } from './geometry';
-import { validateOp, MAX_BATCH_WORK, MAX_OPS } from './recipes/opSchema';
+import { describeOpParameters, validateOp, MAX_BATCH_WORK, MAX_OPS, type ParameterSchema } from './recipes/opSchema';
+import { rasterizeCurve, type CurveMode, type CurveProfile } from '../core/curve';
+import { arrayRegion, markerKeys, rotateRegion, type ArrayCollision, type RotationAxis } from './rotationOps';
 import type { VoxelBuilder } from './builder';
 import { applyMarkerOp, type MarkerOp } from './markers';
 import { getAgentSettings, setAgentSettings } from './project';
@@ -30,6 +33,9 @@ export type Op = { capture?: boolean; captureLabel?: string } & (
   | { op: 'ellipsoid'; center: number[]; radii: number[]; mat: string; noise?: number; noiseScale?: number; seed?: number; hollow?: boolean; mode?: OpMode; protect?: boolean }
   | { op: 'cylinder'; base: number[]; radius: number; height: number; mat: string; topRadius?: number; innerRadius?: number; axis?: 0 | 1 | 2; noise?: number; seed?: number; mode?: OpMode; protect?: boolean }
   | { op: 'line'; from: number[]; to: number[]; radius: number; mat: string; mode?: OpMode; protect?: boolean }
+  | (CurveProfile & { op: 'curve'; type: CurveMode; points: number[][]; radius: number; closed?: boolean; mat?: string; mode?: OpMode | 'place' | 'clear'; protect?: boolean })
+  | { op: 'rotate'; box: number[]; axis: RotationAxis; pivot: number[]; turns: number; protect?: boolean }
+  | { op: 'radialArray'; box: number[]; axis: RotationAxis; pivot: number[]; count: number; sweep?: number; collision?: ArrayCollision; protect?: boolean }
   | { op: 'disc'; center: number[]; radius: number; mat: string; innerRadius?: number; axis?: 0 | 1 | 2; edgeNoise?: number; seed?: number; mode?: OpMode; protect?: boolean }
   | { op: 'clear'; box: number[]; protect?: boolean }
   | { op: 'flatten'; box: number[]; height: number; mat?: string; protect?: boolean }
@@ -200,6 +206,30 @@ function runOp(builder: VoxelBuilder, op: Op, terrain: TerrainState | null, save
         mode: op.mode ?? 'replace', protect: op.protect ?? true,
       });
       result = { placed: r.region.placed, removed: r.region.removed, box: r.region.box };
+      break;
+    }
+    case 'curve': {
+      const { endRadius, interpolation, section, aspect } = op;
+      const profile = endRadius !== undefined || section !== undefined ? { endRadius, interpolation, section, aspect } : undefined;
+      const { cells, limited } = rasterizeCurve(op.points.map((point) => vector(point, 'points')), op.type, op.radius, undefined, undefined, op.closed, profile);
+      if (limited) throw new Error('曲线超过光栅化预算，请缩短曲线或减小半径');
+      if (op.mode === 'clear') {
+        result = builder.clear(cells, { protect: op.protect }).region;
+      } else {
+        const markers = markerKeys(builder);
+        result = builder.paint(cells, op.mat!, {
+          mode: op.mode === 'fill' ? 'fill' : 'replace', protect: op.protect,
+          skip: (x, y, z) => markers.has(markerCellKey(x, y, z)),
+        }).region;
+      }
+      break;
+    }
+    case 'rotate': {
+      result = rotateRegion(builder, boxFrom(op.box), op.axis, vector(op.pivot, 'pivot'), op.turns, op.protect);
+      break;
+    }
+    case 'radialArray': {
+      result = arrayRegion(builder, boxFrom(op.box), op.axis, vector(op.pivot, 'pivot'), op.count, op.sweep, op.collision, op.protect);
       break;
     }
     case 'disc': {
@@ -538,38 +568,59 @@ function boundsOf(cells: Vec3[]): Box3 {
   return { min, max };
 }
 
-/** The compact list an agent needs to discover the vocabulary. */
-export const OP_CATALOG: ReadonlyArray<{ op: string; what: string; args: string }> = [
-  { op: 'box', what: '长方体（可空心）', args: 'a,b,mat[,hollow,mode,protect]' },
-  { op: 'wedge', what: '斜坡/楔形装甲（可倒置）', args: 'a,b,facing(+x|-x|+z|-z),mat[,invert,mode,protect]' },
-  { op: 'ellipsoid', what: '椭球（有机噪声/空心）', args: 'center,radii,mat[,noise,noiseScale,seed,hollow]' },
-  { op: 'cylinder', what: '圆柱/圆台/圆筒环', args: 'base,radius,height,mat[,topRadius,innerRadius,axis,noise,seed]' },
-  { op: 'line', what: '粗线段（枝干/藤蔓）', args: 'from,to,radius,mat' },
-  { op: 'disc', what: '单层圆盘/圆环（叶/甲板/星环）', args: 'center,radius,mat[,innerRadius,axis,edgeNoise,seed]' },
-  { op: 'clear', what: '清空盒内体素', args: 'box[,protect]' },
-  { op: 'flatten', what: '整列压平到某高度', args: 'box,height[,mat,protect]' },
-  { op: 'mirror', what: '以盒中线镜像一半', args: 'box,axis(x|z)[,protect]' },
-  { op: 'repaint', what: '仅给盒内已有体素换材质，可指定原材质', args: 'box,mat[,from,protect]' },
-  { op: 'copy', what: '复制/线性阵列盒内非空体素', args: 'box,offset[,count,protect]' },
-  { op: 'move', what: '移动盒内非空体素，支持源目标重叠', args: 'box,offset[,protect]' },
-  { op: 'setProjectSettings', what: '更新指定的工程设置', args: '[voxelSizeMm,connectivity(faces|edges|floating),symmetryMode(odd|even),originMode(odd|even),mirrorFacing(normal|+x|-x|+y|-y|+z|-z)]' },
-  { op: 'setOrigin', what: '设置或移动场景原点标记', args: 'cell' },
-  { op: 'clearOrigin', what: '清除场景原点标记', args: '' },
-  { op: 'setMirrorOrigin', what: '设置或移动编辑器镜像原点标记', args: 'cell [forward]' },
-  { op: 'clearMirrorOrigin', what: '清除编辑器镜像原点标记', args: '' },
-  { op: 'placeEmpty', what: '放置空物体标记（rotation 为局部 XYZ 角度）', args: 'cell[,name,forward,rotation,anchor]' },
-  { op: 'editEmpty', what: '按坐标修改空物体名称、局部 XYZ 角度或锚点', args: 'cell[,name,rotation,anchor]' },
-  { op: 'removeEmpty', what: '按坐标移除空物体标记', args: 'cell' },
-  { op: 'landscape', what: '地形：草坡/湖底/岸线/水/小径/(圆角)，仅填空格', args: '[origin,clip,params{size,base,seed,pond,streams,paths,mesas,plinth}]' },
-  { op: 'pond', what: '重铺同批地形的水柱和池底', args: '[params{depth,refill,seed}]' },
-  { op: 'tree', what: '程序化大树（干/枝/根/叶团）', args: 'params{x,z,y?,height,crown,airiness,splitAt,lean,primaries,trunkRadius,seed}' },
-  { op: 'bloom', what: '荷花（花瓣壳层+花心+花茎）', args: 'params{x,z,y?,stem,radius,layers,petalScale}' },
-  { op: 'pad', what: '莲叶（缺口/叶脉/上翘）', args: 'params{x,z,y,radius,notchAngle,cup}' },
-  { op: 'lilyCluster', what: '一簇不重叠的莲叶', args: 'params{x,z,y,spread,count}' },
-  { op: 'rock', what: '岩石（噪声+苔藓）', args: 'params{x,y,z,radius,height,moss}' },
-  { op: 'reeds', what: '芦苇/香蒲丛', args: 'params{x,z,y,radius,count,minHeight,maxHeight}' },
-  { op: 'bush', what: '灌木丛', args: 'params{x,y,z,radius,berries}' },
-  { op: 'flowers', what: '野花散布（用地形地表）', args: 'params{box,count,colors,height}' },
-  { op: 'mushroom', what: '蘑菇', args: 'params{x,y,z,capRadius}' },
-  { op: 'path', what: '蜿蜒小径（铺在地表上）', args: 'params{from,to,width,bend,material}' },
-];
+/** The compact list an agent needs to discover the vocabulary. Parameter names come from validation. */
+const OP_DESCRIPTIONS: Record<Op['op'], string> = {
+  box: '长方体（可空心）',
+  wedge: '斜坡/楔形装甲（可倒置）',
+  ellipsoid: '椭球（有机噪声/空心）',
+  cylinder: '圆柱/圆台/圆筒环',
+  line: '粗线段（枝干/藤蔓）',
+  curve: '粗曲线（closed 闭合与 endRadius 变半径互斥；interpolation 按弧长；section 可选圆/方/矩形/椭圆，aspect 为矩形或椭圆的第二/第一半轴比；默认 replace，place 同 replace；非 clear 需 mat；放置避开标记）',
+  disc: '单层圆盘/圆环（叶/甲板/星环）',
+  clear: '清空盒内体素',
+  flatten: '整列压平到某高度',
+  mirror: '以盒中线镜像一半',
+  repaint: '仅给盒内已有体素换材质，可指定原材质',
+  copy: '复制/线性阵列盒内非空体素',
+  move: '移动盒内非空体素，支持源目标重叠',
+  rotate: '绕整数 pivot 右手旋转 turns×90°，移动非空体素；标记不动且阻挡目标，选区外体素默认报错，protect:false 可覆盖体素',
+  radialArray: '绕整数 pivot 径向复制非空体素，count 含原件；右手 sweep 默认 360°，整圈不重复末端，部分含末端，非直角取最近格；原件和标记不动，碰撞默认 skip（先写优先），replace 仅覆盖非原件体素（后写优先），error 拒绝异材或标记重叠',
+  setProjectSettings: '更新指定的工程设置',
+  setOrigin: '设置或移动场景原点标记',
+  clearOrigin: '清除场景原点标记',
+  setMirrorOrigin: '设置或移动编辑器镜像原点标记',
+  clearMirrorOrigin: '清除编辑器镜像原点标记',
+  placeEmpty: '放置空物体标记（rotation 为局部 XYZ 角度）',
+  editEmpty: '按坐标修改空物体名称、局部 XYZ 角度或锚点',
+  removeEmpty: '按坐标移除空物体标记',
+  landscape: '地形：草坡/湖底/岸线/水/小径/(圆角)，仅填空格',
+  pond: '重铺同批地形的水柱和池底',
+  tree: '程序化大树（干/枝/根/叶团）',
+  bloom: '荷花（花瓣壳层+花心+花茎）',
+  pad: '莲叶（缺口/叶脉/上翘）',
+  lilyCluster: '一簇不重叠的莲叶',
+  rock: '岩石（噪声+苔藓）',
+  reeds: '芦苇/香蒲丛',
+  bush: '灌木丛',
+  flowers: '野花散布（用地形地表）',
+  mushroom: '蘑菇',
+  path: '蜿蜒小径（铺在地表上）',
+};
+
+function formatArgs(schema: ReturnType<typeof describeOpParameters>, root = false): string {
+  const format = (key: string, field: ParameterSchema): string => {
+    if ('enum' in field) return `${key}(${field.enum.join('|')})`;
+    if ('type' in field && field.type === 'object') return `${key}{${formatArgs(field)}}`;
+    return key;
+  };
+  const required = schema.required.filter((key) => !root || key !== 'op').map((key) => format(key, schema.properties[key]));
+  const optional = Object.entries(schema.properties)
+    .filter(([key]) => !schema.required.includes(key) && (!root || (key !== 'capture' && key !== 'captureLabel')))
+    .map(([key, field]) => format(key, field));
+  return required.join(',') + (optional.length ? `[${required.length ? ',' : ''}${optional.join(',')}]` : '');
+}
+
+export const OP_CATALOG = (Object.keys(OP_DESCRIPTIONS) as Op['op'][]).map((op) => {
+  const parameters = describeOpParameters(op);
+  return { op, what: OP_DESCRIPTIONS[op], args: formatArgs(parameters, true), parameters };
+});

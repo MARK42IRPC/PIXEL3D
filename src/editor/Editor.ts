@@ -60,15 +60,22 @@ import type { HdriPreset } from '../render/environment';
 import { NO_MIRROR, createMirrorPositionMapper, mirrorAxesInWorld, type MirrorAxes, type MirrorPositionMapper } from '../core/mirror';
 import { DEFAULT_RANDOM_PLACEMENT, isRandomPlacementActive, normalizeRandomPlacement, placementKey, randomPlacementMoves, type RandomPlacementSettings } from '../core/randomPlacement';
 import {
+  CURVE_MAX_ASPECT,
   CURVE_MAX_POINTS,
+  CURVE_MIN_ASPECT,
   CURVE_MODES,
+  CURVE_RADIUS_INTERPOLATIONS,
+  CURVE_SECTIONS,
   clampCurveRadius,
   isCurvePoint,
   rasterizeCurve,
   sameCurvePoint,
   type CurveMode,
   type CurvePoint,
+  type CurveProfile,
+  type CurveRadiusInterpolation,
   type CurveRaster,
+  type CurveSection,
 } from '../core/curve';
 import {
   AUTOSAVE_INTERVAL_MS,
@@ -85,6 +92,18 @@ export interface EditOptions { capture?: boolean }
 export type MaterialPatch = Partial<Omit<MaterialDef, 'id' | 'randomization'>> & {
   randomization?: Partial<MaterialRandomization>;
 };
+
+interface CurveToolProfile {
+  variableRadius: boolean;
+  endRadius: number;
+  interpolation: CurveRadiusInterpolation;
+  section: CurveSection;
+  aspect: number;
+}
+
+function defaultCurveToolProfile(): CurveToolProfile {
+  return { variableRadius: false, endRadius: 0, interpolation: 'linear', section: 'circle', aspect: 1 };
+}
 
 export interface EditorSnapshot {
   ready: boolean;
@@ -121,7 +140,7 @@ export interface EditorSnapshot {
   brushLabel: string;
   brushCells: number;
   brushSizeOpen: boolean;
-  curve: { enabled: boolean; mode: CurveMode; radius: number; points: readonly CurvePoint[] };
+  curve: { enabled: boolean; mode: CurveMode; radius: number; closed: boolean; points: readonly CurvePoint[] } & CurveToolProfile;
   /** Undo steps currently available, for the readout. */
   historyDepth: number;
   voxelCount: number;
@@ -179,6 +198,8 @@ export class Editor {
   private curveEnabled = false;
   private curveMode: CurveMode = 'linear';
   private curveRadius = 0;
+  private curveClosed = false;
+  private curveProfile = defaultCurveToolProfile();
   private curvePoints: readonly CurvePoint[] = [];
   private curveCache: {
     anchor: CurvePoint | null;
@@ -349,7 +370,7 @@ export class Editor {
         this.currentBrushDirection().axis,
       ),
       brushSizeOpen: this.brushSizeOpen,
-      curve: { enabled: this.isCurvePlacement(), mode: this.curveMode, radius: this.curveRadius, points: this.curvePoints },
+      curve: { enabled: this.isCurvePlacement(), mode: this.curveMode, radius: this.curveRadius, closed: this.curveClosed, points: this.curvePoints, ...this.curveProfile },
       historyDepth: this.history.depth,
       voxelCount: this.project.world.voxelCount,
       chunkCount: this.project.world.chunks.size,
@@ -543,6 +564,47 @@ export class Editor {
     this.updateCurvePlacement();
   }
 
+  setCurveClosed(closed: boolean): void {
+    if (closed === this.curveClosed) return;
+    this.curveClosed = closed;
+    if (closed) this.curveProfile.variableRadius = false;
+    this.updateCurvePlacement();
+  }
+
+  setCurveVariableRadius(enabled: boolean): void {
+    if (enabled === this.curveProfile.variableRadius) return;
+    this.curveProfile.variableRadius = enabled;
+    if (enabled) this.curveClosed = false;
+    this.updateCurvePlacement();
+  }
+
+  setCurveEndRadius(radius: number): void {
+    const next = clampCurveRadius(radius);
+    if (next === this.curveProfile.endRadius) return;
+    this.curveProfile.endRadius = next;
+    this.updateCurvePlacement();
+  }
+
+  setCurveRadiusInterpolation(interpolation: CurveRadiusInterpolation): void {
+    if (interpolation === this.curveProfile.interpolation || !CURVE_RADIUS_INTERPOLATIONS.includes(interpolation)) return;
+    this.curveProfile.interpolation = interpolation;
+    this.updateCurvePlacement();
+  }
+
+  setCurveSection(section: CurveSection): void {
+    if (section === this.curveProfile.section || !CURVE_SECTIONS.includes(section)) return;
+    this.curveProfile.section = section;
+    this.updateCurvePlacement();
+  }
+
+  setCurveAspect(aspect: number): void {
+    if (!Number.isFinite(aspect)) return;
+    const next = Math.min(CURVE_MAX_ASPECT, Math.max(CURVE_MIN_ASPECT, aspect));
+    if (next === this.curveProfile.aspect) return;
+    this.curveProfile.aspect = next;
+    this.updateCurvePlacement();
+  }
+
   appendCurvePoint(point: CurvePoint): boolean {
     if (!this.isCurvePlacement() || !isCurvePoint(point) || sameCurvePoint(this.curvePoints.at(-1), point)) return false;
     if (this.curvePoints.length === CURVE_MAX_POINTS) {
@@ -610,7 +672,13 @@ export class Editor {
     }
     if (this.curveCache && sameCurvePoint(this.curveCache.anchor ?? undefined, anchor ?? undefined)) return this.curveCache;
     const points = anchor ? [...this.curvePoints, anchor] : this.curvePoints;
-    const raster = rasterizeCurve(points, this.curveMode, this.curveRadius, this.mirrorPositionMapper());
+    const { variableRadius, endRadius, interpolation, section, aspect } = this.curveProfile;
+    const profile: CurveProfile | undefined = variableRadius || section !== 'circle' ? {
+      section,
+      ...(variableRadius && { endRadius, interpolation }),
+      ...((section === 'rectangle' || section === 'ellipse') && { aspect }),
+    } : undefined;
+    const raster = rasterizeCurve(points, this.curveMode, this.curveRadius, this.mirrorPositionMapper(), undefined, this.curveClosed, profile);
     const cells = this.placementCells(raster.cells);
     return this.curveCache = { anchor, points, raster, cells };
   }
@@ -1179,6 +1247,8 @@ export class Editor {
     this.curveEnabled = false;
     this.curveMode = 'linear';
     this.curveRadius = 0;
+    this.curveClosed = false;
+    this.curveProfile = defaultCurveToolProfile();
     this.curvePoints = [];
     this.curveCache = null;
     this.renderer?.setMarkerTool(null);

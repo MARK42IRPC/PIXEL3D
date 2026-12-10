@@ -64,6 +64,21 @@ describe('curve rasterization', () => {
     expect(reachable.size).toBe(cells.length);
   });
 
+  it('closes linear, Bezier, and Catmull-Rom curves without repeating the first point', () => {
+    const loop: CurvePoint[] = [[0, 0, 0], [6, 0, 0], [6, 6, 0], [0, 6, 0]];
+    for (const mode of ['linear', 'bezier', 'catmull-rom'] as const) {
+      const result = rasterizeCurve(loop, mode, 0, undefined, undefined, true);
+      expect(result.limited).toBe(false);
+      const seamOffset = mode === 'catmull-rom' ? -1 : 0;
+      expect(result.cells).toContainEqual([seamOffset, 3, 0]);
+      expect(result.cells).toContainEqual([3, seamOffset, 0]);
+      expect(result.cells.some(([x, y]) => x === 0 && y === 0)).toBe(mode !== 'bezier');
+      expect(rasterizeCurve([...loop, loop[0]], mode, 0, undefined, undefined, true)).toEqual(result);
+      expect(rasterizeCurve(loop.slice(0, 2), mode, 0, undefined, undefined, true))
+        .toEqual(rasterizeCurve(loop.slice(0, 2), mode, 0));
+    }
+  });
+
   it('stamps spherical radius and deduplicates repetitions, overlap, and mirror planes', () => {
     expect(clampCurveRadius(-1)).toBe(0);
     expect(clampCurveRadius(500)).toBe(CURVE_MAX_RADIUS);
@@ -139,6 +154,76 @@ describe('curve placement in Editor', () => {
     for (const point of preview) expect(editor.world.get(...point)).toBe(editor.activeMaterial.id);
     editor.undo();
     expect(editor.world.voxelCount).toBe(0);
+  });
+
+  it('updates cached previews, placement and removal when auto-close changes', () => {
+    const points: CurvePoint[] = [[0, 5, 0], [8, 5, 0], [8, 5, 8]];
+    const seam: CurvePoint = [4, 5, 4];
+    editor.setCurvePlacement(true);
+    expect(editor.getSnapshot().curve.closed).toBe(false);
+    for (const point of points.slice(0, 2)) editor.appendCurvePoint(point);
+    const last = points[2];
+    expect(events.curvePreview!(last).cells).not.toContainEqual(seam);
+    editor.setCurveClosed(true);
+    const preview = events.curvePreview!(last).cells;
+    expect(preview).toContainEqual(seam);
+    editor.appendCurvePoint(last);
+    expect(editor.confirmCurvePlacement()).toBe(preview.length);
+    expect(editor.world.get(...seam)).toBe(editor.activeMaterial.id);
+
+    for (const point of points) editor.appendCurvePoint(point);
+    editor.setCurveClosed(false);
+    editor.confirmCurveRemoval();
+    expect(editor.world.get(...seam)).toBe(editor.activeMaterial.id);
+    for (const point of points) editor.appendCurvePoint(point);
+    editor.setCurveClosed(true);
+    editor.confirmCurveRemoval();
+    expect(editor.world.voxelCount).toBe(0);
+  });
+
+  it('shares a tapered rectangular profile between the cached preview, placement and removal', () => {
+    const points: CurvePoint[] = [[0, 5, 0], [24, 5, 0]];
+    editor.setCurvePlacement(true);
+    editor.setCurveRadius(1);
+    for (const point of points) editor.appendCurvePoint(point);
+    const legacy = events.curvePreview!(null).cells;
+    editor.setCurveVariableRadius(true);
+    editor.setCurveEndRadius(4);
+    editor.setCurveRadiusInterpolation('ease-in');
+    editor.setCurveSection('rectangle');
+    editor.setCurveAspect(0.5);
+    expect(editor.getSnapshot().curve).toMatchObject({ variableRadius: true, endRadius: 4, interpolation: 'ease-in', section: 'rectangle', aspect: 0.5 });
+    const tapered = events.curvePreview!(null).cells;
+    const raster = rasterizeCurve(points, 'linear', 1, undefined, undefined, false, {
+      endRadius: 4, interpolation: 'ease-in', section: 'rectangle', aspect: 0.5,
+    });
+    expect(tapered).not.toEqual(legacy);
+    expect(tapered).toEqual(raster.cells);
+    expect(tapered).toContainEqual([24, 7, 4]);
+    expect(tapered).not.toContainEqual([0, 7, 4]);
+    expect(editor.confirmCurvePlacement()).toBe(tapered.length);
+    expect(editor.world.voxelCount).toBe(tapered.length);
+    for (const point of points) editor.appendCurvePoint(point);
+    expect(editor.confirmCurveRemoval()).toBe(tapered.length);
+    expect(editor.world.voxelCount).toBe(0);
+  });
+
+  it('keeps closure and taper mutually exclusive while retaining a fixed non-circular section', () => {
+    const points: CurvePoint[] = [[1, 5, 0], [13, 5, 0], [13, 5, 12], [1, 5, 12]];
+    editor.setCurvePlacement(true);
+    editor.setCurveRadius(2);
+    editor.setCurveSection('ellipse');
+    editor.setCurveAspect(0.5);
+    editor.setCurveClosed(true);
+    for (const point of points) editor.appendCurvePoint(point);
+    const fixedLoop = events.curvePreview!(null).cells;
+    expect(fixedLoop).toContainEqual([1, 5, 6]);
+    editor.setCurveVariableRadius(true);
+    expect(editor.getSnapshot().curve).toMatchObject({ closed: false, variableRadius: true, section: 'ellipse' });
+    expect(events.curvePreview!(null).cells).not.toContainEqual([1, 5, 6]);
+    editor.setCurveClosed(true);
+    expect(editor.getSnapshot().curve).toMatchObject({ closed: true, variableRadius: false, section: 'ellipse', aspect: 0.5 });
+    expect(events.curvePreview!(null).cells).toEqual(fixedLoop);
   });
 
   it('matches randomized mirrored curve preview and leaves removal unshifted', () => {
@@ -260,7 +345,15 @@ describe('curve placement in Editor', () => {
     expect(editor.getSnapshot().historyDepth).toBe(0);
     editor.setCurveMode('catmull-rom');
     editor.setCurveRadius(3);
+    editor.setCurveVariableRadius(true);
+    editor.setCurveEndRadius(4);
+    editor.setCurveRadiusInterpolation('smoothstep');
+    editor.setCurveSection('rectangle');
+    editor.setCurveAspect(2);
     editor.loadProjectText(editor.saveProject());
-    expect(editor.getSnapshot().curve).toEqual({ enabled: false, points: [], mode: 'linear', radius: 0 });
+    expect(editor.getSnapshot().curve).toEqual({
+      enabled: false, points: [], mode: 'linear', radius: 0, closed: false,
+      variableRadius: false, endRadius: 0, interpolation: 'linear', section: 'circle', aspect: 1,
+    });
   });
 });

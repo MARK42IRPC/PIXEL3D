@@ -57,7 +57,7 @@ npm run agent -- apply --project artifacts/agent/my-pond --file examples/pond-lo
 npm run agent -- review --project artifacts/agent/my-pond --views sheet --footprint 128x128 --max-detached 0
 ```
 
-查看[使用说明与迭代记录](docs/13-headless-agent.md)和[荷塘成品六视角](artifacts/agent/pond-128/preview/contact-sheet.png)。
+查看 [Agent CLI 说明书](docs/14-agent-cli-manual.md)、[无头建模与迭代记录](docs/13-headless-agent.md)和[荷塘成品六视角](artifacts/agent/pond-128/preview/contact-sheet.png)。模型可用 `npm run agent -- help --json` 读取命令索引。
 
 ## 延时摄影
 

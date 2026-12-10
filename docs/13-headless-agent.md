@@ -22,7 +22,7 @@ node tools/agent/cli.mjs verify --project $pond --file "$pond/exports/pond-lotus
 
 ## 建模与批操作
 
-`help --ops` 列出可用操作。坐标为整数 `[X,Y,Z]`，Y 向上。区域数组格式为 `[x0,y0,z0,x1,y1,z1]`，包括两端。地形的 `origin` 是世界坐标，池塘中心、小径、溪流和台地的坐标相对地形原点。地形水平面高度为 `origin[1] + params.base`。`landscape` 填充空格并支持 `clip`，同一批次里后续树木可省略 `y` 用已有地表高度，荷花和荷叶可省略 `y` 用水面高度。
+`help --json` 输出命令索引，`<命令> --help --json` 输出该命令参数，`help --ops --json` 输出批操作参数结构。新增曲线截面、变换、历史和选择性拆件的完整用法见 [Agent CLI 说明书](14-agent-cli-manual.md)。坐标为整数 `[X,Y,Z]`，Y 向上。区域数组格式为 `[x0,y0,z0,x1,y1,z1]`，包括两端。地形的 `origin` 是世界坐标，池塘中心、小径、溪流和台地的坐标相对地形原点。地形水平面高度为 `origin[1] + params.base`。`landscape` 填充空格并支持 `clip`，同一批次里后续树木可省略 `y` 用已有地表高度，荷花和荷叶可省略 `y` 用水面高度。
 
 | 操作 | 用途 |
 | --- | --- |
@@ -51,7 +51,7 @@ node tools/agent/cli.mjs verify --project $pond --file "$pond/exports/pond-lotus
 
 `apply --file 修改.json` 顺序执行批次，`apply --op` 可直接传一个 JSON 对象，`apply --file -` 读取标准输入。`--dry-run` 返回变更后的体素总量和逐操作边界，保留磁盘上的旧版本。模型之外的对象键、非法尺寸和超预算操作会指出错误位置。单批最多 256 个操作。`--protect` 保护框内已有体素免于覆盖和移除。对明确授权的操作可用 `protect: false` 忽略保护。移动遇到保护冲突时会退出并回滚批次。
 
-成功提交时会给上一版留快照。用 `history` 列表、`history --action undo` 返回上一个快照，或用 `history --action restore --step 3` 恢复指定快照。`inspect --palette` 查看调色板和用量，`inspect --islands` 列出每个 6 邻接孤岛的序号、体素数、包围盒与主材质，`inspect --profile 72,74` 查看纵列。`inspect --slice=0 --region 48,0,54,108,0,102` 查看有图例的局部水平切片。
+成功提交时会给上一版留快照。用 `history` 列表、`history --action undo` 返回上一个快照，或用 `history --action restore --step 3` 恢复指定快照。`inspect --palette` 查看调色板和用量，`inspect --islands` 按工程连通规则列出每个孤岛的序号、体素数、包围盒与主材质，编号与 `export --split` 一致，`inspect --profile 72,74` 查看纵列。`inspect --slice=0 --region 48,0,54,108,0,102` 查看有图例的局部水平切片。
 
 ### 工程规则与场景标记
 
@@ -81,7 +81,7 @@ node tools/agent/cli.mjs verify --project $pond --file "$pond/exports/pond-lotus
 
 ## PBR 导出
 
-`export --kind glb --texels 4` 生成嵌有无损基础色、自发光、金属度／粗糙度／次表面和切线法线图的 GLB。图集保留逐体素材质随机变化和 AO，采用运行时 PBR 光照。加 `--bake`（可配 `--samples`、`--bounces`、`--bevel`）会执行完整的 CPU 光追光照烘焙。`--no-atlas` 只用材质因子，去除逐体素随机变化以缩小文件。加上 `--split` 会按面邻接（`edges` 模式还包括边邻接）自动拆分为独立孤岛模型，再逐件烘焙并按序号（`-01`、`-02`…）导出（同样适用于 `stl` 和 `pixel3d`）。`export --kind stl` 可选择 `--mm` 比例。`verify` 用 Khronos 校验器和原生 Three.js GLTFLoader 检查输出。荷塘采用不透明的分层水色，GLB 将次表面数据保存在扩展和贴图中，运行时是否呈现此效果取决于加载器支持。
+`export --kind glb --texels 4` 生成嵌有无损基础色、自发光、金属度／粗糙度／次表面和切线法线图的 GLB。图集保留逐体素材质随机变化和 AO，采用运行时 PBR 光照。加 `--bake`（可配 `--samples`、`--bounces`、`--bevel`）会执行完整的光追光照烘焙；默认 `--backend auto`，可指定 `cpu` 或 `webgpu`。`--no-atlas` 只用材质因子，去除逐体素随机变化以缩小文件。加上 `--split` 会按面邻接（`edges` 模式还包括边邻接）自动拆分为独立孤岛模型，再逐件烘焙并按序号（`-01`、`-02`…）导出（同样适用于 `stl` 和 `pixel3d`）。`export --kind stl` 可选择 `--mm` 比例。`verify` 用 Khronos 校验器和原生 Three.js GLTFLoader 检查输出。荷塘采用不透明的分层水色，GLB 将次表面数据保存在扩展和贴图中，运行时是否呈现此效果取决于加载器支持。
 
 存在场景原点或任一空物体标记时，GLB、STL 或 `--split` 导出由工程连通规则决定：`faces`（默认）要求恰好一个面相连孤岛，`edges` 也接受共边相连（不含仅共角），`floating` 允许体素分离。三种模式均不允许仅含标记、没有体素的资产；标记本身不连接体素。仅有镜像原点时不触发此限制。保存工程和不带 `--split` 的 `export --kind pixel3d` 不受此限制。
 

@@ -13,7 +13,11 @@ import {
   type BrushShape,
   type BrushSign,
 } from '../core/brush';
-import { CURVE_MAX_POINTS, CURVE_MAX_RADIUS, CURVE_MODES, type CurveMode } from '../core/curve';
+import {
+  CURVE_MAX_ASPECT, CURVE_MAX_POINTS, CURVE_MAX_RADIUS, CURVE_MIN_ASPECT,
+  CURVE_MODES, CURVE_RADIUS_INTERPOLATIONS, CURVE_SECTIONS,
+  type CurveMode, type CurveRadiusInterpolation, type CurveSection,
+} from '../core/curve';
 import { MAX_KERNEL_RADIUS, MAX_OFFSET_DISTANCE, OFFSET_DIRECTIONS, type RandomPlacementSettings } from '../core/randomPlacement';
 import { MARKER_TOOLS, normalizeEmptyMarkerName, type EmptyMarker, type MarkerCell, type MarkerTool } from '../core/markers';
 export const MARKER_TOOL_LABELS: Record<MarkerTool, string> = {
@@ -34,6 +38,14 @@ const CURVE_LABELS: Record<CurveMode, string> = {
   linear: '折线',
   bezier: '贝塞尔',
   'catmull-rom': 'Catmull–Rom',
+};
+
+const CURVE_SECTION_LABELS: Record<CurveSection, string> = {
+  circle: '圆形', square: '方形', rectangle: '矩形', ellipse: '椭圆',
+};
+
+const CURVE_INTERPOLATION_LABELS: Record<CurveRadiusInterpolation, string> = {
+  linear: '线性', 'ease-in': '缓入', 'ease-out': '缓出', smoothstep: '平滑过渡',
 };
 
 const DIAGRAMS: Record<BrushShape | 'curve' | CurveMode | MarkerTool, string> = {
@@ -80,7 +92,9 @@ export function ToolReadout() {
     return (
       <div className="tool-readout">
         <span className="tool-chip">曲线 · {CURVE_LABELS[curve.mode]}</span>
-        <span className="tool-chip">半径 {curve.radius}</span>
+        {curve.closed && <span className="tool-chip">自动闭合</span>}
+        <span className="tool-chip">半径 {curve.radius}{curve.variableRadius && ` → ${curve.endRadius}`}</span>
+        {curve.section !== 'circle' && <span className="tool-chip">{CURVE_SECTION_LABELS[curve.section]}截面</span>}
         <span className="tool-chip"><strong>{curve.points.length}</strong> 点</span>
       </div>
     );
@@ -267,6 +281,8 @@ function EmptyMarkerName({ name, cell, onEdit }: { name: string; cell: MarkerCel
 }
 
 function CurveParameters({ curve }: { curve: ReturnType<typeof useEditor>['curve'] }) {
+  const radiusLabel = curve.variableRadius ? '起点半径' : '曲线半径';
+  const hasAspect = curve.section === 'rectangle' || curve.section === 'ellipse';
   return (
     <>
       <section className="brush-section">
@@ -280,13 +296,56 @@ function CurveParameters({ curve }: { curve: ReturnType<typeof useEditor>['curve
             </button>
           ))}
         </div>
+        <label className="brush-section-title">
+          <input type="checkbox" checked={curve.closed} onChange={(event) => editor.setCurveClosed(event.target.checked)}
+            aria-describedby="curve-closed-note" />
+          自动闭合
+        </label>
+        <p className="brush-section-note" id="curve-closed-note">至少 3 个控制点时自动连接首尾，无需重选起点。自动闭合与变半径互斥。</p>
       </section>
       <section className="brush-section">
         <div className="brush-section-head">
           <h3 className="brush-section-title">曲线半径</h3>
           <span className="brush-section-note">0–{CURVE_MAX_RADIUS} 格</span>
         </div>
-        <NumberSlider label="曲线半径" min={0} max={CURVE_MAX_RADIUS} value={curve.radius} onChange={(value) => editor.setCurveRadius(value)} />
+        <label className="brush-section-title">
+          <input type="checkbox" checked={curve.variableRadius} onChange={(event) => editor.setCurveVariableRadius(event.target.checked)}
+            aria-describedby="curve-closed-note" />
+          变半径
+        </label>
+        <label className="brush-section-note" htmlFor="curve-radius">{radiusLabel}</label>
+        <NumberSlider id="curve-radius" label={radiusLabel} min={0} max={CURVE_MAX_RADIUS} value={curve.radius} onChange={(value) => editor.setCurveRadius(value)} />
+        {curve.variableRadius && <>
+          <label className="brush-section-note" htmlFor="curve-end-radius">终点半径</label>
+          <NumberSlider id="curve-end-radius" label="终点半径" min={0} max={CURVE_MAX_RADIUS} value={curve.endRadius}
+            onChange={(value) => editor.setCurveEndRadius(value)} />
+          <div className="brush-section-head">
+            <label className="brush-section-note" htmlFor="curve-interpolation">沿曲线的半径过渡</label>
+            <select id="curve-interpolation" className="brush-option" value={curve.interpolation}
+              onChange={(event) => editor.setCurveRadiusInterpolation(event.target.value as CurveRadiusInterpolation)}>
+              {CURVE_RADIUS_INTERPOLATIONS.map((interpolation) => (
+                <option key={interpolation} value={interpolation}>{CURVE_INTERPOLATION_LABELS[interpolation]}</option>
+              ))}
+            </select>
+          </div>
+        </>}
+      </section>
+      <section className="brush-section">
+        <div className="brush-section-head">
+          <label className="brush-section-title" htmlFor="curve-section">曲线截面</label>
+          <select id="curve-section" className="brush-option" value={curve.section}
+            onChange={(event) => editor.setCurveSection(event.target.value as CurveSection)}>
+            {CURVE_SECTIONS.map((section) => <option key={section} value={section}>{CURVE_SECTION_LABELS[section]}</option>)}
+          </select>
+        </div>
+        {hasAspect && <>
+          <label className="brush-section-note" htmlFor="curve-aspect">截面比例（第二轴 / 第一轴）</label>
+          <div className="brush-size-row">
+            <input id="curve-aspect" className="brush-slider" type="range" min={CURVE_MIN_ASPECT} max={CURVE_MAX_ASPECT}
+              step={0.05} value={curve.aspect} onChange={(event) => editor.setCurveAspect(Number(event.target.value))} />
+            <output className="brush-size-value mono" htmlFor="curve-aspect">{curve.aspect.toFixed(2)}</output>
+          </div>
+        </>}
       </section>
       <section className="brush-section">
         <div className="brush-section-head">

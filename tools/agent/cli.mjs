@@ -5,9 +5,10 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { startHarness, relativeToRoot } from './harness.mjs';
+import { describeCli } from './help.mjs';
 import {
   atomicWrite, commitScene, DEFAULT_PROJECT, HISTORY_LIMIT, listHistory, parseJson,
-  projectPaths, readScene, readText, restoreSnapshot, writeReport,
+  projectPaths, readScene, readText, restoreSnapshot, undoScene, redoScene, writeReport,
 } from './workspace.mjs';
 
 const require = createRequire(import.meta.url);
@@ -23,10 +24,10 @@ const commands = {
   art: [art, previewFlags],
   review: [review, { ...previewFlags, 'no-render': BOOL, footprint: STR, 'min-score': STR, 'max-detached': STR, profile: STR, 'expected-islands': STR }],
   inspect: [inspect, { slice: STR, region: STR, profile: STR, palette: BOOL, islands: BOOL, markers: BOOL }],
-  export: [exportFile, { kind: STR, out: STR, texels: STR, 'no-atlas': BOOL, mm: STR, split: BOOL, bake: BOOL, bevel: STR, samples: STR, bounces: STR, fps: STR, hold: STR, duration: STR, frames: STR }],
+  export: [exportFile, { kind: STR, out: STR, texels: STR, 'no-atlas': BOOL, mm: STR, split: BOOL, parts: STR, bake: BOOL, backend: STR, 'texture-compression': STR, bevel: STR, samples: STR, bounces: STR, fps: STR, hold: STR, duration: STR, frames: STR }],
   verify: [verify, { ...cameraFlags, file: STR }],
   history: [history, { action: STR, step: STR }],
-  help: [help, { ops: BOOL }],
+  help: [help, { ops: BOOL, command: STR }],
 };
 const LIMIT_OP_BYTES = 4 * 1024 * 1024;
 const LIGHTING = ['studio', 'golden', 'sunset', 'overcast', 'night'];
@@ -423,7 +424,8 @@ async function inspect(flags, paths) {
     const { analyzeScene, columnProfile, sliceMap } = await harness.load('/src/agent/analyze.ts');
     const scene = readProject(parseJson(readScene(paths), paths.scene));
     const names = nameOf(scene);
-    const stats = analyzeScene(scene.world, names);
+    const { islandTag } = await harness.load('/src/core/export/splitIslands.ts');
+    const stats = analyzeScene(scene.world, names, scene.settings?.connectivity);
     const bounds = region ?? stats.bounds;
     let slice;
     if (sliceY !== undefined && bounds) {
@@ -437,7 +439,7 @@ async function inspect(flags, paths) {
     const islands = flags.islands
       ? stats.islands.map((island, index) => ({
           index: index + 1,
-          tag: String(index + 1).padStart(Math.max(2, String(stats.islands.length).length), '0'),
+          tag: islandTag(index + 1, stats.islands.length),
           size: island.size,
           grounded: island.grounded,
           bounds: island.bounds,
@@ -454,7 +456,7 @@ async function inspect(flags, paths) {
     const markers = flags.markers ? { origin: null, mirrorOrigin: null, empties: [], ...scene.markers } : undefined;
     const data = { ok: true, name: scene.name, settings, stats: conciseStats(stats), slice, column, palette, islands, markers };
     output(flags, data, [
-      `${scene.name} · ${stats.size.join('×')} · ${stats.voxels} 体素 · ${stats.islands.length} 个面相连组件`,
+      `${scene.name} · ${stats.size.join('×')} · ${stats.voxels} 体素 · ${stats.islands.length} 个孤岛`,
       `  工程规则：连通 ${settings.connectivity} · 镜像中心 ${settings.symmetryMode} · 导出原点 ${settings.originMode} · ${settings.voxelSizeMm} mm/体素`,
       ...(islands
         ? islands.map((item) => `  [${item.tag}] ${item.size} 体素 · 尺寸 ${item.dimensions.join('×')} · 盒 [${item.bounds.min.join(',')}]..[${item.bounds.max.join(',')}] · 主材 ${item.topMaterial}${item.grounded ? ' · 接地' : ' · 独立'}`)
@@ -478,43 +480,68 @@ async function validateGlb(bytes, output) {
   return validation;
 }
 
-async function exportSingleGlb(harness, scene, targetFile, { texels, noAtlas, bake, bevel, samples, bounces }) {
+async function exportSingleGlb(harness, scene, targetFile, { texels, noAtlas, bake, bevel, samples, bounces, backend, textureCompression }) {
   const { materialHasRandomization, createZeroRandomization } = await harness.load('/src/core/materials.ts');
   const { exportGlb } = await harness.load('/src/core/export/glb.ts');
   const materials = noAtlas
     ? scene.materials.map((material) => ({ ...material, randomization: createZeroRandomization() }))
     : scene.materials;
   const targetScene = noAtlas ? { ...scene, materials } : scene;
-  let options;
+  let bytes;
   let atlas;
   let triangles;
   const hasUsedRandomization = targetScene.materials.some(
     (material) => targetScene.world.materialCounts.has(material.id) && materialHasRandomization(material),
   );
-  if (targetScene.world.voxelCount > 0 && (bake || (!noAtlas && (texels || hasUsedRandomization)))) {
-    const { bakeRaytracedSurface } = await harness.load('/src/render/raytrace/bake.ts');
-    const { encodeBakedImages } = await harness.load('/src/core/export/textureEncoding.ts');
+  if (targetScene.world.voxelCount > 0 && (bake || (!noAtlas && (texels || hasUsedRandomization || textureCompression === 'jpeg-95')))) {
     const maxSamples = samples ?? 16384;
-    const baked = bakeRaytracedSurface(targetScene, {
+    const bakeOptions = {
       texelsPerFace: texels ?? (bake ? 4 : 2),
       edgeBevel: bevel ?? 0.25,
       surfaceOnly: !bake,
+      backend: bake ? backend : 'cpu',
       ...(bake ? { minSamples: Math.min(256, maxSamples), maxSamples, bounces: bounces ?? 32, requireConvergence: true } : {}),
-    });
-    options = { baked, encodedImages: await encodeBakedImages(baked) };
+    };
+    let report;
+    let width, height, resolution, appliedBevel;
+    if (textureCompression === 'jpeg-95' || (bake && backend !== 'cpu')) {
+      const { bakeGlbInBrowser } = await import('./render.mjs');
+      const { serializeProject } = await harness.load('/src/core/serialize.ts');
+      const result = await bakeGlbInBrowser({ harness, project: serializeProject(targetScene), options: { ...bakeOptions, textureCompression } });
+      ({ bytes, report, width, height, resolution, triangles, bevel: appliedBevel } = result);
+      if (result.backendReason) report = { backendReason: result.backendReason };
+    }
+    if (!bytes) {
+      const { bakeRaytracedSurface } = await harness.load('/src/render/raytrace/bake.ts');
+      const { encodeBakedImages } = await harness.load('/src/core/export/textureEncoding.ts');
+      const baked = bakeRaytracedSurface(targetScene, { ...bakeOptions, backend: 'cpu' });
+      report = { ...baked.report, ...(report?.backendReason && { backendReason: report.backendReason }) };
+      ({ width, height } = baked.albedo);
+      resolution = baked.texelsPerFace;
+      appliedBevel = baked.normal.bevelRatio;
+      triangles = baked.mesh.indices.length / 3;
+      bytes = new Uint8Array(exportGlb(targetScene, targetScene.name, { baked, encodedImages: await encodeBakedImages(baked) }));
+    }
     atlas = {
       kind: bake ? 'raytraced' : 'surface',
-      texelsPerFace: baked.texelsPerFace,
-      size: [baked.albedo.width, baked.albedo.height],
-      encoding: 'lossless-png',
-      ...(bake ? { samples: baked.report.totalSamples, bevel: baked.normal.bevelRatio } : {}),
+      texelsPerFace: resolution,
+      size: [width, height],
+      encoding: textureCompression === 'lossless' ? 'lossless-png' : 'jpeg-95',
+      backend: report.backend,
+      ...(report.backendReason && { backendReason: report.backendReason }),
+      ...(report.device && { device: report.device }),
+      ...(bake ? { samples: report.totalSamples, bevel: appliedBevel } : {}),
     };
-    triangles = baked.mesh.indices.length / 3;
   }
-  const bytes = new Uint8Array(exportGlb(targetScene, targetScene.name, options));
+  bytes ??= new Uint8Array(exportGlb(targetScene, targetScene.name));
   const validation = await validateGlb(bytes, targetFile);
   atomicWrite(targetFile, bytes);
   return { bytes: bytes.byteLength, sha256: hash(bytes), validation, ...(atlas ? { atlas, triangles } : {}) };
+}
+
+function atlasBackendStatus(atlas) {
+  if (atlas?.kind !== 'raytraced') return '';
+  return ` · 烘焙 ${atlas.backend}${atlas.device ? ` (${atlas.device})` : ''}${atlas.backendReason ? ` · ${atlas.backendReason}` : ''}`;
 }
 
 function resolveSplitTarget(flags, paths, projectName, kind) {
@@ -530,11 +557,31 @@ function resolveSplitTarget(flags, paths, projectName, kind) {
   return { dir: resolved, base: defaultBase, ext };
 }
 
+function selectedPartIndices(text) {
+  if (text === undefined) return undefined;
+  const parts = new Set();
+  for (const item of text.split(',')) {
+    const index = Number(item);
+    if (!/^\d+$/.test(item.trim()) || !Number.isSafeInteger(index) || index < 1) {
+      throw new Error('--parts 需要以逗号分隔的正整数孤岛编号，例如 2,4');
+    }
+    if (parts.has(index)) throw new Error(`--parts 孤岛编号 ${index} 重复`);
+    parts.add(index);
+  }
+  return parts;
+}
+
 async function exportFile(flags, paths) {
   const kind = choose(flags.kind, 'glb', ['glb', 'stl', 'pixel3d', 'timelapse'], '--kind');
-  if (kind !== 'glb' && (flags.texels || flags['no-atlas'] || flags.bake || flags.bevel !== undefined || flags.samples !== undefined || flags.bounces !== undefined)) {
-    throw new Error('--texels / --no-atlas / --bake / --bevel / --samples / --bounces 只适用于 GLB');
+  if (kind !== 'glb' && (flags['no-atlas'] || flags.bake || [flags.texels, flags.bevel, flags.samples, flags.bounces, flags.backend, flags['texture-compression']].some((value) => value !== undefined))) {
+    throw new Error('--texels / --no-atlas / --bake / --bevel / --samples / --bounces / --backend / --texture-compression 只适用于 GLB');
   }
+  const textureCompression = choose(flags['texture-compression'], 'lossless', ['lossless', 'jpeg-95'], '--texture-compression');
+  const backend = choose(flags.backend, 'auto', ['auto', 'cpu', 'webgpu'], '--backend');
+  if (flags.parts !== undefined && !flags.split) throw new Error('--parts 需要同时指定 --split');
+  const selection = selectedPartIndices(flags.parts);
+  if (backend === 'webgpu' && !flags.bake) throw new Error('--backend webgpu 需要同时指定 --bake');
+  if (textureCompression === 'jpeg-95' && flags['no-atlas']) throw new Error('--texture-compression jpeg-95 和 --no-atlas 不能同时使用');
   if (flags.texels && flags['no-atlas']) throw new Error('--texels 和 --no-atlas 不能同时使用');
   if (flags.bake && flags['no-atlas']) throw new Error('--bake 和 --no-atlas 不能同时使用');
   if (flags.mm !== undefined && kind !== 'stl') throw new Error('--mm 只适用于 STL');
@@ -548,7 +595,7 @@ async function exportFile(flags, paths) {
   const samples = numberFlag(flags.samples, '--samples', 1, 65536, true);
   const bounces = numberFlag(flags.bounces, '--bounces', 1, 64, true);
   const mm = numberFlag(flags.mm, '--mm', 0.1, 100);
-  const glbOptions = { texels, noAtlas: Boolean(flags['no-atlas']), bake: Boolean(flags.bake), bevel, samples, bounces };
+  const glbOptions = { texels, noAtlas: Boolean(flags['no-atlas']), bake: Boolean(flags.bake), bevel, samples, bounces, backend, textureCompression };
   const text = readScene(paths);
   const json = parseJson(text, paths.scene);
   const started = Date.now();
@@ -576,7 +623,7 @@ async function exportFile(flags, paths) {
     islandExport?.assertMarkerExportIsland(scene);
     if (flags.split) {
       const { splitProjectByIslands, formatSplitFilename } = islandExport;
-      const parts = splitProjectByIslands(scene);
+      const parts = splitProjectByIslands(scene, selection);
       if (!parts.length) throw new Error('场景里还没有体素，无法拆件导出');
       const { dir, base, ext } = resolveSplitTarget(flags, paths, json.name, kind);
       const results = [];
@@ -619,7 +666,7 @@ async function exportFile(flags, paths) {
       };
       const lines = results.map((item) => {
         const status = item.validation ? ` · 校验 ${item.validation.errors} 错 / ${item.validation.warnings} 警` : '';
-        return `  [${item.tag}] ${item.file} · ${item.voxels} 体素 · ${(item.bytes / 1024).toFixed(1)} KB${status}`;
+        return `  [${item.tag}] ${item.file} · ${item.voxels} 体素 · ${(item.bytes / 1024).toFixed(1)} KB${status}${atlasBackendStatus(item.atlas)}`;
       });
       output(flags, data, `已自动拆件并导出 ${results.length} 个 ${kind.toUpperCase()}（共 ${(totalBytes / 1024 / 1024).toFixed(2)} MiB · ${data.elapsedMs} ms）\n${lines.join('\n')}`);
       return;
@@ -641,7 +688,7 @@ async function exportFile(flags, paths) {
     }
     data.elapsedMs = Date.now() - started;
     const status = data.validation ? ` · GLB 校验 ${data.validation.errors} 错误 / ${data.validation.warnings} 警告` : '';
-    output(flags, data, `已导出 ${data.file} · ${(data.bytes / 1024 / 1024).toFixed(2)} MiB${status}`);
+    output(flags, data, `已导出 ${data.file} · ${(data.bytes / 1024 / 1024).toFixed(2)} MiB${status}${atlasBackendStatus(data.atlas)}`);
   });
 }
 
@@ -667,7 +714,7 @@ async function verify(flags, paths) {
 }
 
 async function history(flags, paths) {
-  const action = choose(flags.action, 'list', ['list', 'undo', 'restore'], '--action');
+  const action = choose(flags.action, 'list', ['list', 'undo', 'redo', 'restore'], '--action');
   const step = numberFlag(flags.step, '--step', 1, Number.MAX_SAFE_INTEGER, true);
   if (action === 'list') {
     if (step !== undefined) throw new Error('--step 仅适用于 restore');
@@ -676,11 +723,13 @@ async function history(flags, paths) {
     return;
   }
   if (action === 'restore' && step === undefined) throw new Error('restore 需要 --step；上一版可用 undo');
-  if (action === 'undo' && step !== undefined) throw new Error('指定 --step 时请使用 restore');
+  if (action !== 'restore' && step !== undefined) throw new Error('--step 仅适用于 restore');
   await usingHarness(async (harness) => {
     const { readProject } = await harness.load('/src/agent/project.ts');
-    const used = restoreSnapshot(paths, step, (text) => readProject(parseJson(text, '快照')));
-    if (!used) throw new Error('没有可恢复的快照');
+    const validate = (text) => readProject(parseJson(text, '快照'));
+    const used = action === 'undo' ? undoScene(paths, validate)
+      : action === 'redo' ? redoScene(paths, validate) : restoreSnapshot(paths, step, validate);
+    if (!used) throw new Error(action === 'redo' ? '没有可重做的快照' : '没有可恢复的快照');
     output(flags, { ok: true, step: used.index, file: relativeToRoot(used.file), scene: relativeToRoot(paths.scene) }, `已恢复 ${padding(used.index)} · ${relativeToRoot(paths.scene)}`);
   });
 }
@@ -693,35 +742,24 @@ async function help(flags) {
     });
     return;
   }
-  output(flags, { ok: true, commands: Object.keys(commands), defaultProject: relativeToRoot(DEFAULT_PROJECT) }, `PIXEL3D 无头建模 · npm run agent -- <命令>
-  init    [--name 名称] [--from 原工程.pixel3d.json] [--palette nature|default]
-  apply   --file ops.json | --op JSON [--fresh] [--dry-run] [--capture] [--capture-focus x0,y0,z0,x1,y1,z1]
-  preview [--views sheet] [--size 960x720] [--mode pbr|clay|albedo] [--lighting studio|golden|sunset|overcast|night] [--tight]
-  art     [--size 1200x900]  生成美术总监审查包：六视角 + 主视/侧视/背视/顶视(素模) + 最大孤岛特写
-  review  同 preview，可加 --no-render --profile landscape|prop|hard-surface --footprint 128x128 --min-score 90 --max-detached 0 --expected-islands N
-  inspect [--palette] [--islands] [--markers] [--slice=0 --region x0,y0,z0,x1,y1,z1] [--profile x,z]
-  export  [--kind glb|pixel3d|stl|timelapse] [--out 文件或目录]
-          延时摄影：export --kind timelapse [--duration 秒 | --fps 4 --hold 2] [--frames PNG目录]
-          GLB： [--texels 2 | --no-atlas] [--bake --samples 32 --bounces 8 --bevel 0.25] [--split]
-  verify  [--file 成品.glb] [--views hero,closeup] [--out 目录]
-  history [--action list|undo|restore] [--step 序号]
-  help    [--ops]
-全局参数 --project 目录（默认 ${relativeToRoot(DEFAULT_PROJECT)}）、--json。
-预览参数 --out 目录、--focus x0,y0,z0,x1,y1,z1、--target x,y,z、--azimuth 度、--elevation 度、--zoom 倍率、--exposure 曝光。
-AI 单条操作可设置 "capture": true/false 和 "captureLabel": "字幕"；--capture 设置批次默认值。
-视角 hero,front,side,back,top,topdown,low,closeup,isometric；组合 sheet,turnaround,eye,plan。
-操作范例 examples/pond-lotus-tree/ops.json。详细文档 docs/13-headless-agent.md。`);
+  const selected = normalizeCommand(flags.command);
+  const { index, notes, text } = describeCli(commands, common, selected);
+  output(flags, { ok: true, commands: index.map(({ name }) => name), index, notes, defaultProject: relativeToRoot(DEFAULT_PROJECT) }, text);
+}
+
+function normalizeCommand(command) {
+  return command === 'batch' ? 'apply' : command === 'render' ? 'preview' : command;
 }
 
 try {
   let command = args.shift() ?? 'help';
   if (command === '--help' || command === '-h') command = 'help';
-  if (command === 'batch') command = 'apply';
-  if (command === 'render') command = 'preview';
+  command = normalizeCommand(command);
   if (!Object.hasOwn(commands, command)) throw new Error(`未知命令 ${command}。运行 help 查看接口`);
   const [run, options] = commands[command];
-  const { values } = parseArgs({ args, options: { ...common, ...options } });
-  await run(values, projectPaths(values.project));
+  const { values } = parseArgs({ args, options: { ...common, ...options, help: { ...BOOL, short: 'h' } } });
+  if (values.help) await help({ json: values.json, command });
+  else await run(values, projectPaths(values.project));
 } catch (error) {
   output({ json: asJson }, { ok: false, error: error.message }, `错误：${error.message}`);
   process.exitCode = 1;

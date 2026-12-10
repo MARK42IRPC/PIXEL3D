@@ -75,49 +75,20 @@ function neighborsFor(connectivity: Connectivity | undefined): ReadonlyArray<rea
   return edges;
 }
 
-/**
- * Splits a project into 6-connected voxel islands.
- *
- * Each island keeps its original world coordinates so that importing all parts
- * into Blender / Unity / three.js reassembles the scene in-place without manual
- * alignment, while letting every part bake its own independent UV atlas and
- * lightmap.
- *
- * Ordering is deterministic: larger islands come first, with ties broken by
- * bounds minimum (minY, minX, minZ), then by the first occupied cell in that
- * coordinate order. All parts share the origin; an empty belongs to the part
- * with the nearest voxel center, with ties going to the first part.
- */
-export function splitProjectByIslands(project: ProjectData): SplitPart[] {
-  const neighbors = neighborsFor(project.settings.connectivity);
-  const xs: number[] = [];
-  const ys: number[] = [];
-  const zs: number[] = [];
-  const mats: number[] = [];
+interface RawIsland {
+  indices: number[];
+  bounds: VoxelBounds;
+  firstCell: number;
+}
 
-  project.world.forEachVoxel((x, y, z, material) => {
-    xs.push(x);
-    ys.push(y);
-    zs.push(z);
-    mats.push(material);
-  });
-
+/** Shared selection order for diagnostics and export; floating still splits by faces. */
+export function collectVoxelIslands(
+  xs: number[], ys: number[], zs: number[], indexByCoord: Map<string, number>, connectivity?: Connectivity,
+): RawIsland[] {
+  const neighbors = neighborsFor(connectivity);
   const total = xs.length;
-  if (total === 0) return [];
-
-  const indexByCoord = new Map<string, number>();
-  for (let i = 0; i < total; i++) {
-    indexByCoord.set(`${xs[i]},${ys[i]},${zs[i]}`, i);
-  }
-
   const visited = new Uint8Array(total);
   const queue: number[] = [];
-
-  interface RawIsland {
-    indices: number[];
-    bounds: VoxelBounds;
-    firstCell: number;
-  }
   const raw: RawIsland[] = [];
   const compareCells = (a: number, b: number) => ys[a] - ys[b] || xs[a] - xs[b] || zs[a] - zs[b];
 
@@ -170,6 +141,28 @@ export function splitProjectByIslands(project: ProjectData): SplitPart[] {
       compareCells(a.firstCell, b.firstCell),
   );
 
+  return raw;
+}
+
+export function islandTag(index: number, count: number): string {
+  return String(index).padStart(Math.max(2, String(count).length), '0');
+}
+
+/** Preserves world coordinates and original numbering, even for a subset. */
+export function splitProjectByIslands(project: ProjectData, selection?: ReadonlySet<number>): SplitPart[] {
+  const xs: number[] = [], ys: number[] = [], zs: number[] = [], mats: number[] = [];
+  const indexByCoord = new Map<string, number>();
+  project.world.forEachVoxel((x, y, z, material) => {
+    indexByCoord.set(`${x},${y},${z}`, xs.length);
+    xs.push(x); ys.push(y); zs.push(z); mats.push(material);
+  });
+  const raw = collectVoxelIslands(xs, ys, zs, indexByCoord, project.settings.connectivity);
+  for (const index of selection ?? []) {
+    if (!Number.isSafeInteger(index) || index < 1 || index > raw.length) {
+      throw new Error(`--parts 孤岛编号 ${index} 越界（工程共 ${raw.length} 个孤岛）`);
+    }
+  }
+  if (!raw.length) return [];
   const markers = project.markers;
   const emptiesByIsland = new Map<number, EmptyMarker[]>();
   for (const marker of markers?.empties ?? []) {
@@ -198,10 +191,10 @@ export function splitProjectByIslands(project: ProjectData): SplitPart[] {
     else emptiesByIsland.set(closestIsland, [marker]);
   }
 
-  const digits = Math.max(2, String(raw.length).length);
-  return raw.map((island, i) => {
+  return raw.flatMap((island, i) => {
     const index = i + 1;
-    const tag = String(index).padStart(digits, '0');
+    if (selection && !selection.has(index)) return [];
+    const tag = islandTag(index, raw.length);
     const world = new VoxelWorld();
     for (const idx of island.indices) {
       world.set(xs[idx], ys[idx], zs[idx], mats[idx]);

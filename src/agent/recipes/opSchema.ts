@@ -2,33 +2,45 @@ import { MIRROR_FACINGS, isMarkerAnchor, isMarkerCell, isMarkerRotation } from '
 import { boxFrom, boxVolume, normalizeBox } from '../geometry';
 import { MAX_KERNEL_RADIUS, MAX_OFFSET_DISTANCE, OFFSET_DIRECTIONS } from '../../core/randomPlacement';
 import type { Op } from '../ops';
+import { CURVE_MAX_POINTS, CURVE_MAX_RADIUS, CURVE_MODES, CURVE_RADIUS_INTERPOLATIONS, CURVE_SECTIONS } from '../../core/curve';
 
 export const MAX_OPS = 256;
 export const MAX_BATCH_WORK = 10_000_000;
 const MAX_OP_WORK = 2_000_000;
 
-type Check = (value: unknown, path: string) => void;
+export type ParameterSchema =
+  | { type: 'number' | 'integer'; minimum: number; maximum: number }
+  | { type: 'boolean' | 'string'; minLength?: number; maxLength?: number }
+  | { enum: readonly unknown[] }
+  | { type: 'array'; minItems: number; maxItems: number; items: ParameterSchema }
+  | { type: 'object'; required: string[]; properties: Record<string, ParameterSchema>; additionalProperties: false }
+  | { anyOf: ParameterSchema[] }
+  | { type: 'integer'; description: string };
+type Check = ((value: unknown, path: string) => void) & { schema: ParameterSchema };
 type Fields = Record<string, Check>;
 const fail = (path: string, message: string): never => { throw new Error(`${path}: ${message}`); };
-const number = (min: number, max: number, integer = false): Check => (value, path) => {
+const check = (schema: ParameterSchema, validate: (value: unknown, path: string) => void): Check => Object.assign(validate, { schema });
+const number = (min: number, max: number, integer = false): Check => check({ type: integer ? 'integer' : 'number', minimum: min, maximum: max }, (value, path) => {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max || (integer && !Number.isInteger(value))) {
     fail(path, `需要 ${min} 至 ${max} 之间的${integer ? '整数' : '有限数'}`);
   }
-};
+});
 const int = (min: number, max: number) => number(min, max, true);
 const coord = int(-1_000_000, 1_000_000);
 const unit = number(0, 1);
-const bool: Check = (value, path) => { if (typeof value !== 'boolean') fail(path, '需要布尔值'); };
-const text = (max: number): Check => (value, path) => {
+const bool = check({ type: 'boolean' }, (value, path) => { if (typeof value !== 'boolean') fail(path, '需要布尔值'); });
+const text = (max: number): Check => check({ type: 'string', minLength: 1, maxLength: max }, (value, path) => {
   if (typeof value !== 'string' || value.length > max || !value.trim()) fail(path, `需要 1–${max} 字符的字符串`);
-};
-const mat: Check = text(64);
-const seed: Check = (value, path) => typeof value === 'number' ? int(-2147483648, 4294967295)(value, path) : text(128)(value, path);
-const choice = (...values: unknown[]): Check => (value, path) => { if (!values.includes(value)) fail(path, `允许值：${values.join(', ')}`); };
-const list = (item: Check, min: number, max = min): Check => (value, path) => {
+});
+const mat = text(64);
+const seedNumber = int(-2147483648, 4294967295);
+const seedText = text(128);
+const seed = check({ anyOf: [seedNumber.schema, seedText.schema] }, (value, path) => typeof value === 'number' ? seedNumber(value, path) : seedText(value, path));
+const choice = (...values: unknown[]): Check => check({ enum: values }, (value, path) => { if (!values.includes(value)) fail(path, `允许值：${values.join(', ')}`); });
+const list = (item: Check, min: number, max = min): Check => check({ type: 'array', items: item.schema, minItems: min, maxItems: max }, (value, path) => {
   if (!Array.isArray(value) || value.length < min || value.length > max) return fail(path, `需要 ${min === max ? min : `${min}–${max}`} 项的数组`);
   for (let i = 0; i < value.length; i++) item(value[i], `${path}[${i}]`);
-};
+});
 function object(value: unknown, path: string, required: Fields, optional: Fields = {}): void {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return fail(path, '需要对象');
   const record = value as Record<string, unknown>;
@@ -42,20 +54,23 @@ function object(value: unknown, path: string, required: Fields, optional: Fields
     optional[key](record[key], `${path}.${key}`);
   }
 }
-const obj = (required: Fields, optional?: Fields): Check => (value, path) => object(value, path, required, optional);
+const objectSchema = (required: Fields, optional: Fields = {}): Extract<ParameterSchema, { type: 'object' }> => ({
+  type: 'object', required: Object.keys(required), additionalProperties: false,
+  properties: Object.fromEntries(Object.entries({ ...required, ...optional }).map(([key, field]) => [key, field.schema])),
+});
+const obj = (required: Fields, optional?: Fields): Check => check(objectSchema(required, optional), (value, path) => object(value, path, required, optional));
 const xyz = list(coord, 3);
-const markerCell: Check = (value, path) => {
-  if (!isMarkerCell(value)) fail(path, '需要 3 个安全整数坐标');
-};
-const forward: Check = (value, path) => {
+const safeInteger = int(Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER);
+const markerCell = list(safeInteger, 3);
+const forward = check(list(int(-1, 1), 3).schema, (value, path) => {
   if (!isMarkerCell(value) || value.reduce((sum, axis) => sum + Math.abs(axis), 0) !== 1) fail(path, '需要带符号的单位坐标轴');
-};
-const rotation: Check = (value, path) => {
+});
+const rotation = check(list(number(-Number.MAX_VALUE, Number.MAX_VALUE), 3).schema, (value, path) => {
   if (!isMarkerRotation(value)) fail(path, '需要 3 个有限的 XYZ 角度（度）');
-};
-const anchor: Check = (value, path) => {
+});
+const anchor = check(list(int(-1, 1), 3).schema, (value, path) => {
   if (!isMarkerAnchor(value)) fail(path, '需要 3 个锚点分量（-1、0 或 1）');
-};
+});
 const markerProps = { name: text(64), rotation, anchor };
 const projectSettings = {
   voxelSizeMm: number(Number.MIN_VALUE, 100), connectivity: choice('faces', 'edges', 'floating'),
@@ -73,8 +88,10 @@ const protect = { protect: bool };
 const axis = choice(0, 1, 2);
 const positive = (max: number) => number(0.1, max);
 const pondShape = obj({ cx: int(-256, 512), cz: int(-256, 512), radius: positive(256) }, { stretch: number(0.2, 5), wiggle: unit, depth: int(1, 16) });
+const optionalPond = check({ anyOf: [{ enum: [false] }, pondShape.schema] }, (v, p) => { if (v !== false) pondShape(v, p); });
+const rotationAxis = choice('x', 'y', 'z');
 const landscape = obj({}, {
-  size: list(int(1, 256), 2), base: coord, seed, amplitude: number(0, 24), pond: (v, p) => { if (v !== false) pondShape(v, p); },
+  size: list(int(1, 256), 2), base: coord, seed, amplitude: number(0, 24), pond: optionalPond,
   waterDepth: int(1, 16), relief: bool, round: int(0, 128),
   plinth: obj({ height: int(1, 30) }, { margin: int(0, 128) }),
   mesas: list(obj({ x: int(-256, 512), z: int(-256, 512), radius: positive(128), height: int(-24, 32) }), 0, 12),
@@ -87,6 +104,12 @@ const schemas: Record<Op['op'], [Fields, Fields?]> = {
   ellipsoid: [{ center: xyz, radii: list(positive(96), 3), mat }, { ...paint, hollow: bool, noise: unit, noiseScale: number(0.1, 1000), seed: int(-2147483648, 4294967295) }],
   cylinder: [{ base: xyz, radius: positive(96), height: int(1, 512), mat }, { ...paint, axis, topRadius: number(0, 96), innerRadius: number(0, 96), noise: unit, seed: int(-2147483648, 4294967295) }],
   line: [{ from: xyz, to: xyz, radius: number(0, 24), mat }, paint],
+  curve: [{ type: choice(...CURVE_MODES), points: list(xyz, 2, CURVE_MAX_POINTS), radius: int(0, CURVE_MAX_RADIUS) },
+    { ...protect, closed: bool, mat, mode: choice('replace', 'fill', 'place', 'clear'), endRadius: int(0, CURVE_MAX_RADIUS),
+       interpolation: choice(...CURVE_RADIUS_INTERPOLATIONS), section: choice(...CURVE_SECTIONS), aspect: number(0.25, 2) }],
+  rotate: [{ box, axis: rotationAxis, pivot: xyz, turns: int(0, 3) }, protect],
+  radialArray: [{ box, axis: rotationAxis, pivot: xyz, count: int(1, 64) },
+    { ...protect, sweep: number(-360, 360), collision: choice('skip', 'replace', 'error') }],
   disc: [{ center: xyz, radius: number(0, 128), mat }, { ...paint, axis, innerRadius: number(0, 128), edgeNoise: number(0, 8), seed: int(-2147483648, 4294967295) }],
   clear: [{ box }, protect], flatten: [{ box, height: coord }, { ...protect, mat }],
   mirror: [{ box, axis: choice('x', 'z') }, protect],
@@ -114,6 +137,14 @@ const schemas: Record<Op['op'], [Fields, Fields?]> = {
   path: [{ params: obj({ from: xz, to: xz }, { seed, width: number(1, 24), bend: number(-64, 64), material: mat, belowMaterial: mat }) }],
 };
 
+const captureFields = { capture: bool, captureLabel: text(100) };
+
+/** The same fields used by validation, including nested recipe params and common capture options. */
+export function describeOpParameters(name: Op['op']) {
+  const [required, optional] = schemas[name];
+  return objectSchema({ op: choice(name), ...required }, { ...optional, ...captureFields });
+}
+
 const span = (a: readonly number[], b: readonly number[]) => a.reduce((total, v, i) => total + Math.abs(v - b[i]), 0);
 const side = (r: number) => 2 * Math.ceil(r) + 1;
 function work(op: Op, terrainArea: number): number {
@@ -125,6 +156,16 @@ function work(op: Op, terrainArea: number): number {
     case 'setProjectSettings': case 'setOrigin': case 'clearOrigin': case 'setMirrorOrigin': case 'clearMirrorOrigin':
     case 'placeEmpty': case 'editEmpty': case 'removeEmpty': return 1;
     case 'line': return (span(op.from, op.to) + 1) * side(Math.max(op.radius, 0.5)) ** 3;
+    case 'curve': {
+      // The core rasterizer separately limits line steps, subdivisions, stamp visits and output cells.
+      // Charge its worst case for adaptive cubic subdivision; cheaply bound linear rasterization.
+      if (op.type !== 'linear' || op.endRadius !== undefined || op.section !== undefined) return 300_000;
+      const steps = op.points.slice(1).reduce((sum, point, i) => sum + span(point, op.points[i]) + 1, 1)
+        + (op.closed ? span(op.points[0], op.points[op.points.length - 1]) + 1 : 0);
+      return Math.min(300_000, steps * (side(op.radius) ** 3 + 2));
+    }
+    case 'rotate': return 4 * boxVolume(boxFrom(op.box));
+    case 'radialArray': return (2 * op.count + 1) * boxVolume(boxFrom(op.box));
     case 'ellipsoid': return op.radii.reduce((n, r) => n * side(r * (1 + (op.noise ?? 0))), 1);
     case 'cylinder': return op.height * side(1 + Math.max(op.radius, op.topRadius ?? 0)) ** 2;
     case 'disc': return side(op.radius + (op.edgeNoise ?? 0)) ** 2;
@@ -150,8 +191,17 @@ export function validateOp(value: unknown, terrainArea = 0): { op: Op; work: num
   const name = (value as { op: unknown }).op;
   if (typeof name !== 'string' || !Object.hasOwn(schemas, name)) return fail('op', '未知操作名');
   const [required, optional] = schemas[name as Op['op']];
-  object(value, name, { op: choice(name), ...required }, { ...optional, capture: bool, captureLabel: text(100) });
+  object(value, name, { op: choice(name), ...required }, { ...optional, ...captureFields });
   const op = value as Op;
+  if (op.op === 'curve') {
+    if (op.closed && op.endRadius !== undefined) fail('curve.endRadius', '变半径与闭合互斥');
+    if (op.interpolation !== undefined && op.endRadius === undefined) fail('curve.interpolation', '需要同时提供 endRadius');
+    if (op.aspect !== undefined && op.section !== 'rectangle' && op.section !== 'ellipse') fail('curve.aspect', '仅矩形或椭圆截面可指定轴比');
+    if (op.mode !== 'clear' && op.mat === undefined) fail('curve.mat', '放置曲线时需要材质（清除请用 mode:clear）');
+    if (op.mode !== 'clear' && op.mat === 'air') fail('curve.mat', '清除请用 mode:clear');
+    if (op.mode === 'clear' && op.mat !== undefined && op.mat !== 'air') fail('curve.mat', '清除模式不使用材质');
+  }
+  if (op.op === 'radialArray' && op.sweep === 0 && op.count > 1) fail('radialArray.sweep', '多件阵列的扫掠角不能为零');
   if (op.op === 'editEmpty' && op.name === undefined && op.rotation === undefined && op.anchor === undefined) fail('editEmpty', '需要 name、rotation 或 anchor');
   if (op.op === 'setProjectSettings' && Object.keys(projectSettings).every((key) => !Object.hasOwn(op, key))) {
     fail('setProjectSettings', '需要至少一项工程设置');

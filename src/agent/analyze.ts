@@ -1,4 +1,6 @@
 import { AIR, CHUNK_SIZE, chunkCoord, localCoord, voxelIndex } from '../core/constants';
+import { collectVoxelIslands } from '../core/export/splitIslands';
+import type { Connectivity } from '../core/markers';
 import type { VoxelWorld } from '../core/voxelWorld';
 import type { Box3, Vec3 } from './geometry';
 
@@ -83,7 +85,7 @@ export interface QualityOptions {
 
 const NEIGHBOURS: Vec3[] = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 
-export function analyzeScene(world: VoxelWorld, materialName: (id: number) => string): SceneStats {
+export function analyzeScene(world: VoxelWorld, materialName: (id: number) => string, connectivity?: Connectivity): SceneStats {
   const xs: number[] = [];
   const ys: number[] = [];
   const zs: number[] = [];
@@ -129,53 +131,22 @@ export function analyzeScene(world: VoxelWorld, materialName: (id: number) => st
     }
   }
 
-  // Connectivity: an island is a 6-connected group. Anything that does not
-  // reach the bottom layer is not necessarily wrong (a lily pad on water is
-  // separate from a geometric point of view), so it is reported, not judged.
-  const visited = new Uint8Array(voxels);
-  const islands: Island[] = [];
-  const queue: number[] = [];
-  for (let start = 0; start < voxels; start++) {
-    if (visited[start]) continue;
-    visited[start] = 1;
-    queue.length = 0;
-    queue.push(start);
-    let islandSize = 0;
-    let grounded = false;
-    const sample: Vec3 = [xs[start], ys[start], zs[start]];
-    let bMinX = xs[start], bMinY = ys[start], bMinZ = zs[start];
-    let bMaxX = xs[start], bMaxY = ys[start], bMaxZ = zs[start];
+  const islands: Island[] = collectVoxelIslands(xs, ys, zs, index, connectivity).map(({ indices, bounds, firstCell }) => {
     const islandMats = new Map<number, number>();
-    for (let head = 0; head < queue.length; head++) {
-      const at = queue[head];
-      islandSize += 1;
-      const vx = xs[at], vy = ys[at], vz = zs[at];
-      if (vy <= minY) grounded = true;
-      if (vx < bMinX) bMinX = vx; if (vy < bMinY) bMinY = vy; if (vz < bMinZ) bMinZ = vz;
-      if (vx > bMaxX) bMaxX = vx; if (vy > bMaxY) bMaxY = vy; if (vz > bMaxZ) bMaxZ = vz;
-      islandMats.set(mats[at], (islandMats.get(mats[at]) ?? 0) + 1);
-      for (const [dx, dy, dz] of NEIGHBOURS) {
-        const key = `${vx + dx},${vy + dy},${vz + dz}`;
-        const next = index.get(key);
-        if (next === undefined || visited[next]) continue;
-        visited[next] = 1;
-        queue.push(next);
-      }
-    }
-    let topId = mats[start];
+    for (const at of indices) islandMats.set(mats[at], (islandMats.get(mats[at]) ?? 0) + 1);
+    let topId = mats[firstCell];
     let topCount = 0;
     for (const [id, count] of islandMats) {
-      if (count > topCount) { topCount = count; topId = id; }
+      if (count > topCount || (count === topCount && id < topId)) { topCount = count; topId = id; }
     }
-    islands.push({
-      size: islandSize,
-      grounded,
-      sample,
-      bounds: { min: [bMinX, bMinY, bMinZ], max: [bMaxX, bMaxY, bMaxZ] },
+    return {
+      size: indices.length,
+      grounded: bounds.min[1] === minY,
+      sample: [xs[firstCell], ys[firstCell], zs[firstCell]],
+      bounds,
       topMaterial: names.get(topId) ?? materialName(topId),
-    });
-  }
-  islands.sort((a, b) => b.size - a.size);
+    };
+  });
   const detached = islands.filter((island) => !island.grounded);
   const floatingVoxels = detached.reduce((sum, island) => sum + island.size, 0);
   const totalColumns = size[0] * size[2];
