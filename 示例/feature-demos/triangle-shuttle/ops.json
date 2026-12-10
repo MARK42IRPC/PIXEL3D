@@ -1,0 +1,4823 @@
+{
+  "name": "HALCYON / Civil Orbital Shuttle",
+  "materials": [
+    {
+      "name": "ceramic",
+      "baseColor": "#c3cbd3",
+      "metallic": 0.43,
+      "roughness": 0.48
+    },
+    {
+      "name": "silver",
+      "baseColor": "#a5b4c1",
+      "metallic": 0.64,
+      "roughness": 0.35
+    },
+    {
+      "name": "titanium",
+      "baseColor": "#788997",
+      "metallic": 0.58,
+      "roughness": 0.42
+    },
+    {
+      "name": "gunmetal",
+      "baseColor": "#384956",
+      "metallic": 0.56,
+      "roughness": 0.49
+    },
+    {
+      "name": "carbon",
+      "baseColor": "#1a2630",
+      "metallic": 0.32,
+      "roughness": 0.55
+    },
+    {
+      "name": "canopy",
+      "baseColor": "#24546c",
+      "metallic": 0.7,
+      "roughness": 0.17
+    },
+    {
+      "name": "cyan",
+      "baseColor": "#0a9eae",
+      "metallic": 0.35,
+      "roughness": 0.36,
+      "emissive": "#14cef1",
+      "emissiveIntensity": 1.35
+    },
+    {
+      "name": "glassEdge",
+      "baseColor": "#517d93",
+      "metallic": 0.6,
+      "roughness": 0.34
+    },
+    {
+      "name": "ivory",
+      "baseColor": "#e3e0d4",
+      "metallic": 0.32,
+      "roughness": 0.48
+    },
+    {
+      "name": "copper",
+      "baseColor": "#ba8052",
+      "metallic": 0.49,
+      "roughness": 0.48
+    },
+    {
+      "name": "nav",
+      "baseColor": "#c2854a",
+      "metallic": 0.27,
+      "roughness": 0.45,
+      "emissive": "#eea35b",
+      "emissiveIntensity": 0.4
+    }
+  ],
+  "ops": [
+    {
+      "op": "line",
+      "from": [
+        0,
+        0,
+        -53
+      ],
+      "to": [
+        0,
+        0,
+        68
+      ],
+      "radius": 1,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -6,
+          -1,
+          -54
+        ],
+        [
+          -4,
+          3,
+          -54
+        ],
+        [
+          -5,
+          6,
+          -41
+        ]
+      ],
+      "thickness": 3,
+      "mat": "silver"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -6,
+          -1,
+          -54
+        ],
+        [
+          -5,
+          6,
+          -41
+        ],
+        [
+          -10,
+          -1,
+          -41
+        ]
+      ],
+      "thickness": 3,
+      "mat": "silver"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -4,
+          3,
+          -54
+        ],
+        [
+          4,
+          3,
+          -54
+        ],
+        [
+          5,
+          6,
+          -41
+        ]
+      ],
+      "thickness": 3,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -4,
+          3,
+          -54
+        ],
+        [
+          5,
+          6,
+          -41
+        ],
+        [
+          -5,
+          6,
+          -41
+        ]
+      ],
+      "thickness": 3,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          4,
+          3,
+          -54
+        ],
+        [
+          6,
+          -1,
+          -54
+        ],
+        [
+          10,
+          -1,
+          -41
+        ]
+      ],
+      "thickness": 3,
+      "mat": "ceramic"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          4,
+          3,
+          -54
+        ],
+        [
+          10,
+          -1,
+          -41
+        ],
+        [
+          5,
+          6,
+          -41
+        ]
+      ],
+      "thickness": 3,
+      "mat": "ceramic"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          6,
+          -1,
+          -54
+        ],
+        [
+          3,
+          -4,
+          -54
+        ],
+        [
+          6,
+          -6,
+          -41
+        ]
+      ],
+      "thickness": 3,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          6,
+          -1,
+          -54
+        ],
+        [
+          6,
+          -6,
+          -41
+        ],
+        [
+          10,
+          -1,
+          -41
+        ]
+      ],
+      "thickness": 3,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          3,
+          -4,
+          -54
+        ],
+        [
+          -3,
+          -4,
+          -54
+        ],
+        [
+          -6,
+          -6,
+          -41
+        ]
+      ],
+      "thickness": 3,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          3,
+          -4,
+          -54
+        ],
+        [
+          -6,
+          -6,
+          -41
+        ],
+        [
+          6,
+          -6,
+          -41
+        ]
+      ],
+      "thickness": 3,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -3,
+          -4,
+          -54
+        ],
+        [
+          -6,
+          -1,
+          -54
+        ],
+        [
+          -10,
+          -1,
+          -41
+        ]
+      ],
+      "thickness": 3,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -3,
+          -4,
+          -54
+        ],
+        [
+          -10,
+          -1,
+          -41
+        ],
+        [
+          -6,
+          -6,
+          -41
+        ]
+      ],
+      "thickness": 3,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -10,
+          -1,
+          -41
+        ],
+        [
+          -5,
+          6,
+          -41
+        ],
+        [
+          -6,
+          7,
+          -16
+        ]
+      ],
+      "thickness": 3,
+      "mat": "silver"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -10,
+          -1,
+          -41
+        ],
+        [
+          -6,
+          7,
+          -16
+        ],
+        [
+          -11,
+          -1,
+          -16
+        ]
+      ],
+      "thickness": 3,
+      "mat": "silver"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -5,
+          6,
+          -41
+        ],
+        [
+          5,
+          6,
+          -41
+        ],
+        [
+          6,
+          7,
+          -16
+        ]
+      ],
+      "thickness": 3,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -5,
+          6,
+          -41
+        ],
+        [
+          6,
+          7,
+          -16
+        ],
+        [
+          -6,
+          7,
+          -16
+        ]
+      ],
+      "thickness": 3,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          5,
+          6,
+          -41
+        ],
+        [
+          10,
+          -1,
+          -41
+        ],
+        [
+          11,
+          -1,
+          -16
+        ]
+      ],
+      "thickness": 3,
+      "mat": "ceramic"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          5,
+          6,
+          -41
+        ],
+        [
+          11,
+          -1,
+          -16
+        ],
+        [
+          6,
+          7,
+          -16
+        ]
+      ],
+      "thickness": 3,
+      "mat": "ceramic"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          10,
+          -1,
+          -41
+        ],
+        [
+          6,
+          -6,
+          -41
+        ],
+        [
+          7,
+          -6,
+          -16
+        ]
+      ],
+      "thickness": 3,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          10,
+          -1,
+          -41
+        ],
+        [
+          7,
+          -6,
+          -16
+        ],
+        [
+          11,
+          -1,
+          -16
+        ]
+      ],
+      "thickness": 3,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          6,
+          -6,
+          -41
+        ],
+        [
+          -6,
+          -6,
+          -41
+        ],
+        [
+          -7,
+          -6,
+          -16
+        ]
+      ],
+      "thickness": 3,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          6,
+          -6,
+          -41
+        ],
+        [
+          -7,
+          -6,
+          -16
+        ],
+        [
+          7,
+          -6,
+          -16
+        ]
+      ],
+      "thickness": 3,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -6,
+          -6,
+          -41
+        ],
+        [
+          -10,
+          -1,
+          -41
+        ],
+        [
+          -11,
+          -1,
+          -16
+        ]
+      ],
+      "thickness": 3,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -6,
+          -6,
+          -41
+        ],
+        [
+          -11,
+          -1,
+          -16
+        ],
+        [
+          -7,
+          -6,
+          -16
+        ]
+      ],
+      "thickness": 3,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -11,
+          -1,
+          -16
+        ],
+        [
+          -6,
+          7,
+          -16
+        ],
+        [
+          -4,
+          6,
+          5
+        ]
+      ],
+      "thickness": 3,
+      "mat": "silver"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -11,
+          -1,
+          -16
+        ],
+        [
+          -4,
+          6,
+          5
+        ],
+        [
+          -9,
+          -1,
+          5
+        ]
+      ],
+      "thickness": 3,
+      "mat": "silver"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -6,
+          7,
+          -16
+        ],
+        [
+          6,
+          7,
+          -16
+        ],
+        [
+          4,
+          6,
+          5
+        ]
+      ],
+      "thickness": 3,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -6,
+          7,
+          -16
+        ],
+        [
+          4,
+          6,
+          5
+        ],
+        [
+          -4,
+          6,
+          5
+        ]
+      ],
+      "thickness": 3,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          6,
+          7,
+          -16
+        ],
+        [
+          11,
+          -1,
+          -16
+        ],
+        [
+          9,
+          -1,
+          5
+        ]
+      ],
+      "thickness": 3,
+      "mat": "ceramic"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          6,
+          7,
+          -16
+        ],
+        [
+          9,
+          -1,
+          5
+        ],
+        [
+          4,
+          6,
+          5
+        ]
+      ],
+      "thickness": 3,
+      "mat": "ceramic"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          11,
+          -1,
+          -16
+        ],
+        [
+          7,
+          -6,
+          -16
+        ],
+        [
+          6,
+          -5,
+          5
+        ]
+      ],
+      "thickness": 3,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          11,
+          -1,
+          -16
+        ],
+        [
+          6,
+          -5,
+          5
+        ],
+        [
+          9,
+          -1,
+          5
+        ]
+      ],
+      "thickness": 3,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          7,
+          -6,
+          -16
+        ],
+        [
+          -7,
+          -6,
+          -16
+        ],
+        [
+          -6,
+          -5,
+          5
+        ]
+      ],
+      "thickness": 3,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          7,
+          -6,
+          -16
+        ],
+        [
+          -6,
+          -5,
+          5
+        ],
+        [
+          6,
+          -5,
+          5
+        ]
+      ],
+      "thickness": 3,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -7,
+          -6,
+          -16
+        ],
+        [
+          -11,
+          -1,
+          -16
+        ],
+        [
+          -9,
+          -1,
+          5
+        ]
+      ],
+      "thickness": 3,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -7,
+          -6,
+          -16
+        ],
+        [
+          -9,
+          -1,
+          5
+        ],
+        [
+          -6,
+          -5,
+          5
+        ]
+      ],
+      "thickness": 3,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -9,
+          -1,
+          5
+        ],
+        [
+          -4,
+          6,
+          5
+        ],
+        [
+          -4,
+          4,
+          25
+        ]
+      ],
+      "thickness": 3,
+      "mat": "silver"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -9,
+          -1,
+          5
+        ],
+        [
+          -4,
+          4,
+          25
+        ],
+        [
+          -7,
+          -1,
+          25
+        ]
+      ],
+      "thickness": 3,
+      "mat": "silver"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -4,
+          6,
+          5
+        ],
+        [
+          4,
+          6,
+          5
+        ],
+        [
+          4,
+          4,
+          25
+        ]
+      ],
+      "thickness": 3,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -4,
+          6,
+          5
+        ],
+        [
+          4,
+          4,
+          25
+        ],
+        [
+          -4,
+          4,
+          25
+        ]
+      ],
+      "thickness": 3,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          4,
+          6,
+          5
+        ],
+        [
+          9,
+          -1,
+          5
+        ],
+        [
+          7,
+          -1,
+          25
+        ]
+      ],
+      "thickness": 3,
+      "mat": "ceramic"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          4,
+          6,
+          5
+        ],
+        [
+          7,
+          -1,
+          25
+        ],
+        [
+          4,
+          4,
+          25
+        ]
+      ],
+      "thickness": 3,
+      "mat": "ceramic"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          9,
+          -1,
+          5
+        ],
+        [
+          6,
+          -5,
+          5
+        ],
+        [
+          4,
+          -4,
+          25
+        ]
+      ],
+      "thickness": 3,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          9,
+          -1,
+          5
+        ],
+        [
+          4,
+          -4,
+          25
+        ],
+        [
+          7,
+          -1,
+          25
+        ]
+      ],
+      "thickness": 3,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          6,
+          -5,
+          5
+        ],
+        [
+          -6,
+          -5,
+          5
+        ],
+        [
+          -4,
+          -4,
+          25
+        ]
+      ],
+      "thickness": 3,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          6,
+          -5,
+          5
+        ],
+        [
+          -4,
+          -4,
+          25
+        ],
+        [
+          4,
+          -4,
+          25
+        ]
+      ],
+      "thickness": 3,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -6,
+          -5,
+          5
+        ],
+        [
+          -9,
+          -1,
+          5
+        ],
+        [
+          -7,
+          -1,
+          25
+        ]
+      ],
+      "thickness": 3,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -6,
+          -5,
+          5
+        ],
+        [
+          -7,
+          -1,
+          25
+        ],
+        [
+          -4,
+          -4,
+          25
+        ]
+      ],
+      "thickness": 3,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -7,
+          -1,
+          25
+        ],
+        [
+          -4,
+          4,
+          25
+        ],
+        [
+          -3,
+          3,
+          42
+        ]
+      ],
+      "thickness": 3,
+      "mat": "silver"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -7,
+          -1,
+          25
+        ],
+        [
+          -3,
+          3,
+          42
+        ],
+        [
+          -5,
+          -1,
+          42
+        ]
+      ],
+      "thickness": 3,
+      "mat": "silver"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -4,
+          4,
+          25
+        ],
+        [
+          4,
+          4,
+          25
+        ],
+        [
+          3,
+          3,
+          42
+        ]
+      ],
+      "thickness": 3,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -4,
+          4,
+          25
+        ],
+        [
+          3,
+          3,
+          42
+        ],
+        [
+          -3,
+          3,
+          42
+        ]
+      ],
+      "thickness": 3,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          4,
+          4,
+          25
+        ],
+        [
+          7,
+          -1,
+          25
+        ],
+        [
+          5,
+          -1,
+          42
+        ]
+      ],
+      "thickness": 3,
+      "mat": "ceramic"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          4,
+          4,
+          25
+        ],
+        [
+          5,
+          -1,
+          42
+        ],
+        [
+          3,
+          3,
+          42
+        ]
+      ],
+      "thickness": 3,
+      "mat": "ceramic"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          7,
+          -1,
+          25
+        ],
+        [
+          4,
+          -4,
+          25
+        ],
+        [
+          3,
+          -3,
+          42
+        ]
+      ],
+      "thickness": 3,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          7,
+          -1,
+          25
+        ],
+        [
+          3,
+          -3,
+          42
+        ],
+        [
+          5,
+          -1,
+          42
+        ]
+      ],
+      "thickness": 3,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          4,
+          -4,
+          25
+        ],
+        [
+          -4,
+          -4,
+          25
+        ],
+        [
+          -3,
+          -3,
+          42
+        ]
+      ],
+      "thickness": 3,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          4,
+          -4,
+          25
+        ],
+        [
+          -3,
+          -3,
+          42
+        ],
+        [
+          3,
+          -3,
+          42
+        ]
+      ],
+      "thickness": 3,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -4,
+          -4,
+          25
+        ],
+        [
+          -7,
+          -1,
+          25
+        ],
+        [
+          -5,
+          -1,
+          42
+        ]
+      ],
+      "thickness": 3,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -4,
+          -4,
+          25
+        ],
+        [
+          -5,
+          -1,
+          42
+        ],
+        [
+          -3,
+          -3,
+          42
+        ]
+      ],
+      "thickness": 3,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -5,
+          -1,
+          42
+        ],
+        [
+          -3,
+          3,
+          42
+        ],
+        [
+          -1,
+          1,
+          57
+        ]
+      ],
+      "thickness": 3,
+      "mat": "ceramic"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -5,
+          -1,
+          42
+        ],
+        [
+          -1,
+          1,
+          57
+        ],
+        [
+          -2,
+          -1,
+          57
+        ]
+      ],
+      "thickness": 3,
+      "mat": "ceramic"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -3,
+          3,
+          42
+        ],
+        [
+          3,
+          3,
+          42
+        ],
+        [
+          1,
+          1,
+          57
+        ]
+      ],
+      "thickness": 3,
+      "mat": "ceramic"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -3,
+          3,
+          42
+        ],
+        [
+          1,
+          1,
+          57
+        ],
+        [
+          -1,
+          1,
+          57
+        ]
+      ],
+      "thickness": 3,
+      "mat": "ceramic"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          3,
+          3,
+          42
+        ],
+        [
+          5,
+          -1,
+          42
+        ],
+        [
+          2,
+          -1,
+          57
+        ]
+      ],
+      "thickness": 3,
+      "mat": "ceramic"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          3,
+          3,
+          42
+        ],
+        [
+          2,
+          -1,
+          57
+        ],
+        [
+          1,
+          1,
+          57
+        ]
+      ],
+      "thickness": 3,
+      "mat": "ceramic"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          5,
+          -1,
+          42
+        ],
+        [
+          3,
+          -3,
+          42
+        ],
+        [
+          1,
+          -2,
+          57
+        ]
+      ],
+      "thickness": 3,
+      "mat": "ceramic"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          5,
+          -1,
+          42
+        ],
+        [
+          1,
+          -2,
+          57
+        ],
+        [
+          2,
+          -1,
+          57
+        ]
+      ],
+      "thickness": 3,
+      "mat": "ceramic"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          3,
+          -3,
+          42
+        ],
+        [
+          -3,
+          -3,
+          42
+        ],
+        [
+          -1,
+          -2,
+          57
+        ]
+      ],
+      "thickness": 3,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          3,
+          -3,
+          42
+        ],
+        [
+          -1,
+          -2,
+          57
+        ],
+        [
+          1,
+          -2,
+          57
+        ]
+      ],
+      "thickness": 3,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -3,
+          -3,
+          42
+        ],
+        [
+          -5,
+          -1,
+          42
+        ],
+        [
+          -2,
+          -1,
+          57
+        ]
+      ],
+      "thickness": 3,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -3,
+          -3,
+          42
+        ],
+        [
+          -2,
+          -1,
+          57
+        ],
+        [
+          -1,
+          -2,
+          57
+        ]
+      ],
+      "thickness": 3,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -2,
+          -1,
+          57
+        ],
+        [
+          -1,
+          1,
+          57
+        ],
+        [
+          -1,
+          0,
+          68
+        ]
+      ],
+      "thickness": 3,
+      "mat": "ceramic"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -2,
+          -1,
+          57
+        ],
+        [
+          -1,
+          0,
+          68
+        ],
+        [
+          -1,
+          -1,
+          68
+        ]
+      ],
+      "thickness": 3,
+      "mat": "ceramic"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -1,
+          1,
+          57
+        ],
+        [
+          1,
+          1,
+          57
+        ],
+        [
+          1,
+          0,
+          68
+        ]
+      ],
+      "thickness": 3,
+      "mat": "ceramic"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -1,
+          1,
+          57
+        ],
+        [
+          1,
+          0,
+          68
+        ],
+        [
+          -1,
+          0,
+          68
+        ]
+      ],
+      "thickness": 3,
+      "mat": "ceramic"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          1,
+          1,
+          57
+        ],
+        [
+          2,
+          -1,
+          57
+        ],
+        [
+          1,
+          -1,
+          68
+        ]
+      ],
+      "thickness": 3,
+      "mat": "ceramic"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          1,
+          1,
+          57
+        ],
+        [
+          1,
+          -1,
+          68
+        ],
+        [
+          1,
+          0,
+          68
+        ]
+      ],
+      "thickness": 3,
+      "mat": "ceramic"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          2,
+          -1,
+          57
+        ],
+        [
+          1,
+          -2,
+          57
+        ],
+        [
+          0,
+          -1,
+          68
+        ]
+      ],
+      "thickness": 3,
+      "mat": "ceramic"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          2,
+          -1,
+          57
+        ],
+        [
+          0,
+          -1,
+          68
+        ],
+        [
+          1,
+          -1,
+          68
+        ]
+      ],
+      "thickness": 3,
+      "mat": "ceramic"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          1,
+          -2,
+          57
+        ],
+        [
+          -1,
+          -2,
+          57
+        ],
+        [
+          0,
+          -1,
+          68
+        ]
+      ],
+      "thickness": 3,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -1,
+          -2,
+          57
+        ],
+        [
+          -2,
+          -1,
+          57
+        ],
+        [
+          -1,
+          -1,
+          68
+        ]
+      ],
+      "thickness": 3,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -1,
+          -2,
+          57
+        ],
+        [
+          -1,
+          -1,
+          68
+        ],
+        [
+          0,
+          -1,
+          68
+        ]
+      ],
+      "thickness": 3,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -6,
+          -1,
+          -54
+        ],
+        [
+          -4,
+          3,
+          -54
+        ],
+        [
+          4,
+          3,
+          -54
+        ]
+      ],
+      "thickness": 2,
+      "mat": "silver"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -6,
+          -1,
+          -54
+        ],
+        [
+          4,
+          3,
+          -54
+        ],
+        [
+          6,
+          -1,
+          -54
+        ]
+      ],
+      "thickness": 2,
+      "mat": "silver"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -6,
+          -1,
+          -54
+        ],
+        [
+          6,
+          -1,
+          -54
+        ],
+        [
+          3,
+          -4,
+          -54
+        ]
+      ],
+      "thickness": 2,
+      "mat": "silver"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -6,
+          -1,
+          -54
+        ],
+        [
+          3,
+          -4,
+          -54
+        ],
+        [
+          -3,
+          -4,
+          -54
+        ]
+      ],
+      "thickness": 2,
+      "mat": "silver"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -1,
+          -1,
+          68
+        ],
+        [
+          -1,
+          0,
+          68
+        ],
+        [
+          1,
+          0,
+          68
+        ]
+      ],
+      "thickness": 2,
+      "mat": "silver"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -1,
+          -1,
+          68
+        ],
+        [
+          1,
+          0,
+          68
+        ],
+        [
+          1,
+          -1,
+          68
+        ]
+      ],
+      "thickness": 2,
+      "mat": "silver"
+    },
+    {
+      "op": "line",
+      "from": [
+        0,
+        0,
+        65
+      ],
+      "to": [
+        0,
+        0,
+        72
+      ],
+      "radius": 0,
+      "mat": "ivory"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -3,
+          7,
+          -43
+        ],
+        [
+          3,
+          7,
+          -43
+        ],
+        [
+          3,
+          8,
+          4
+        ]
+      ],
+      "thickness": 2,
+      "mat": "carbon"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -3,
+          7,
+          -43
+        ],
+        [
+          3,
+          8,
+          4
+        ],
+        [
+          -3,
+          8,
+          4
+        ]
+      ],
+      "thickness": 2,
+      "mat": "carbon"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -3,
+          8,
+          4
+        ],
+        [
+          3,
+          8,
+          4
+        ],
+        [
+          3,
+          6,
+          20
+        ]
+      ],
+      "thickness": 2,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -3,
+          8,
+          4
+        ],
+        [
+          3,
+          6,
+          20
+        ],
+        [
+          -3,
+          6,
+          20
+        ]
+      ],
+      "thickness": 2,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "line",
+      "from": [
+        -3,
+        8,
+        -37
+      ],
+      "to": [
+        -3,
+        8,
+        1
+      ],
+      "radius": 0,
+      "mat": "silver"
+    },
+    {
+      "op": "line",
+      "from": [
+        3,
+        8,
+        -37
+      ],
+      "to": [
+        3,
+        8,
+        1
+      ],
+      "radius": 0,
+      "mat": "silver"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -4,
+          5,
+          22
+        ],
+        [
+          4,
+          5,
+          22
+        ],
+        [
+          3,
+          7,
+          36
+        ]
+      ],
+      "thickness": 2,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -4,
+          5,
+          22
+        ],
+        [
+          3,
+          7,
+          36
+        ],
+        [
+          -3,
+          7,
+          36
+        ]
+      ],
+      "thickness": 2,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -3,
+          7,
+          24
+        ],
+        [
+          3,
+          7,
+          24
+        ],
+        [
+          2,
+          8,
+          31
+        ]
+      ],
+      "thickness": 2,
+      "mat": "canopy"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -3,
+          7,
+          24
+        ],
+        [
+          2,
+          8,
+          31
+        ],
+        [
+          -2,
+          8,
+          31
+        ]
+      ],
+      "thickness": 2,
+      "mat": "canopy"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -2,
+          8,
+          31
+        ],
+        [
+          2,
+          8,
+          31
+        ],
+        [
+          1,
+          6,
+          37
+        ]
+      ],
+      "thickness": 2,
+      "mat": "canopy"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -2,
+          8,
+          31
+        ],
+        [
+          1,
+          6,
+          37
+        ],
+        [
+          -1,
+          6,
+          37
+        ]
+      ],
+      "thickness": 2,
+      "mat": "canopy"
+    },
+    {
+      "op": "line",
+      "from": [
+        0,
+        8,
+        25
+      ],
+      "to": [
+        0,
+        8,
+        32
+      ],
+      "radius": 0,
+      "mat": "glassEdge"
+    },
+    {
+      "op": "line",
+      "from": [
+        -3,
+        7,
+        24
+      ],
+      "to": [
+        -2,
+        8,
+        31
+      ],
+      "radius": 0,
+      "mat": "silver"
+    },
+    {
+      "op": "line",
+      "from": [
+        3,
+        7,
+        24
+      ],
+      "to": [
+        2,
+        8,
+        31
+      ],
+      "radius": 0,
+      "mat": "silver"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -6,
+          0,
+          43
+        ],
+        [
+          -35,
+          0,
+          4
+        ],
+        [
+          -27,
+          0,
+          4
+        ]
+      ],
+      "thickness": 4,
+      "mat": "ceramic"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -6,
+          0,
+          43
+        ],
+        [
+          -27,
+          0,
+          4
+        ],
+        [
+          -12,
+          0,
+          27
+        ]
+      ],
+      "thickness": 4,
+      "mat": "ceramic"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -35,
+          0,
+          4
+        ],
+        [
+          -21,
+          0,
+          -25
+        ],
+        [
+          -19,
+          0,
+          -16
+        ]
+      ],
+      "thickness": 4,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -35,
+          0,
+          4
+        ],
+        [
+          -19,
+          0,
+          -16
+        ],
+        [
+          -27,
+          0,
+          4
+        ]
+      ],
+      "thickness": 4,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -21,
+          0,
+          -25
+        ],
+        [
+          -8,
+          0,
+          -27
+        ],
+        [
+          -12,
+          0,
+          -17
+        ]
+      ],
+      "thickness": 4,
+      "mat": "silver"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -21,
+          0,
+          -25
+        ],
+        [
+          -12,
+          0,
+          -17
+        ],
+        [
+          -19,
+          0,
+          -16
+        ]
+      ],
+      "thickness": 4,
+      "mat": "silver"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -8,
+          0,
+          -27
+        ],
+        [
+          -6,
+          0,
+          43
+        ],
+        [
+          -12,
+          0,
+          27
+        ]
+      ],
+      "thickness": 4,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -8,
+          0,
+          -27
+        ],
+        [
+          -12,
+          0,
+          27
+        ],
+        [
+          -12,
+          0,
+          -17
+        ]
+      ],
+      "thickness": 4,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -9,
+          0,
+          38
+        ],
+        [
+          -16,
+          0,
+          32
+        ],
+        [
+          -20,
+          0,
+          22
+        ]
+      ],
+      "thickness": 3,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -9,
+          0,
+          38
+        ],
+        [
+          -20,
+          0,
+          22
+        ],
+        [
+          -14,
+          0,
+          24
+        ]
+      ],
+      "thickness": 3,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -22,
+          2,
+          18
+        ],
+        [
+          -31,
+          2,
+          7
+        ],
+        [
+          -29,
+          2,
+          4
+        ]
+      ],
+      "thickness": 1,
+      "mat": "ivory"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -22,
+          2,
+          18
+        ],
+        [
+          -29,
+          2,
+          4
+        ],
+        [
+          -24,
+          2,
+          9
+        ]
+      ],
+      "thickness": 1,
+      "mat": "ivory"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -30,
+          2,
+          2
+        ],
+        [
+          -33,
+          2,
+          2
+        ],
+        [
+          -25,
+          2,
+          -17
+        ]
+      ],
+      "thickness": 1,
+      "mat": "silver"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -30,
+          2,
+          2
+        ],
+        [
+          -25,
+          2,
+          -17
+        ],
+        [
+          -23,
+          2,
+          -15
+        ]
+      ],
+      "thickness": 1,
+      "mat": "silver"
+    },
+    {
+      "op": "line",
+      "from": [
+        -13,
+        1,
+        25
+      ],
+      "to": [
+        -26,
+        1,
+        4
+      ],
+      "radius": 0,
+      "mat": "cyan"
+    },
+    {
+      "op": "line",
+      "from": [
+        -26,
+        1,
+        4
+      ],
+      "to": [
+        -19,
+        1,
+        -15
+      ],
+      "radius": 0,
+      "mat": "cyan"
+    },
+    {
+      "op": "line",
+      "from": [
+        -12,
+        1,
+        -15
+      ],
+      "to": [
+        -12,
+        1,
+        23
+      ],
+      "radius": 0,
+      "mat": "cyan"
+    },
+    {
+      "op": "line",
+      "from": [
+        -10,
+        3,
+        37
+      ],
+      "to": [
+        -31,
+        3,
+        9
+      ],
+      "radius": 0,
+      "mat": "silver"
+    },
+    {
+      "op": "line",
+      "from": [
+        -20,
+        3,
+        -22
+      ],
+      "to": [
+        -12,
+        3,
+        -24
+      ],
+      "radius": 0,
+      "mat": "ivory"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -7,
+          1,
+          -4
+        ],
+        [
+          -18,
+          1,
+          -9
+        ],
+        [
+          -32,
+          2,
+          -32
+        ]
+      ],
+      "thickness": 4,
+      "mat": "silver"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -7,
+          1,
+          -4
+        ],
+        [
+          -32,
+          2,
+          -32
+        ],
+        [
+          -28,
+          2,
+          -47
+        ]
+      ],
+      "thickness": 4,
+      "mat": "silver"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -7,
+          1,
+          -4
+        ],
+        [
+          -28,
+          2,
+          -47
+        ],
+        [
+          -19,
+          0,
+          -44
+        ]
+      ],
+      "thickness": 4,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -7,
+          1,
+          -4
+        ],
+        [
+          -19,
+          0,
+          -44
+        ],
+        [
+          -7,
+          -1,
+          -49
+        ]
+      ],
+      "thickness": 4,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -32,
+          2,
+          -32
+        ],
+        [
+          -44,
+          3,
+          -52
+        ],
+        [
+          -42,
+          3,
+          -54
+        ]
+      ],
+      "thickness": 2,
+      "mat": "silver"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -32,
+          2,
+          -32
+        ],
+        [
+          -42,
+          3,
+          -54
+        ],
+        [
+          -28,
+          2,
+          -47
+        ]
+      ],
+      "thickness": 2,
+      "mat": "silver"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -15,
+          3,
+          -14
+        ],
+        [
+          -30,
+          4,
+          -33
+        ],
+        [
+          -25,
+          4,
+          -32
+        ]
+      ],
+      "thickness": 1,
+      "mat": "ceramic"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -29,
+          3,
+          -37
+        ],
+        [
+          -42,
+          4,
+          -51
+        ],
+        [
+          -41,
+          4,
+          -52
+        ]
+      ],
+      "thickness": 1,
+      "mat": "ceramic"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -29,
+          3,
+          -37
+        ],
+        [
+          -41,
+          4,
+          -52
+        ],
+        [
+          -28,
+          3,
+          -44
+        ]
+      ],
+      "thickness": 1,
+      "mat": "ceramic"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -10,
+          2,
+          -10
+        ],
+        [
+          -20,
+          3,
+          -23
+        ],
+        [
+          -12,
+          2,
+          -39
+        ]
+      ],
+      "thickness": 2,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "line",
+      "from": [
+        -19,
+        3,
+        -15
+      ],
+      "to": [
+        -30,
+        3,
+        -32
+      ],
+      "radius": 0,
+      "mat": "titanium"
+    },
+    {
+      "op": "line",
+      "from": [
+        -24,
+        3,
+        -33
+      ],
+      "to": [
+        -29,
+        3,
+        -42
+      ],
+      "radius": 0,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "line",
+      "from": [
+        -34,
+        4,
+        -46
+      ],
+      "to": [
+        -40,
+        4,
+        -50
+      ],
+      "radius": 0,
+      "mat": "ivory"
+    },
+    {
+      "op": "line",
+      "from": [
+        -41,
+        4,
+        -51
+      ],
+      "to": [
+        -42,
+        4,
+        -52
+      ],
+      "radius": 0,
+      "mat": "nav"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -13,
+          4,
+          -27
+        ],
+        [
+          -21,
+          16,
+          -48
+        ],
+        [
+          -16,
+          4,
+          -53
+        ]
+      ],
+      "thickness": 4,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -15,
+          5,
+          -34
+        ],
+        [
+          -21,
+          15,
+          -48
+        ],
+        [
+          -17,
+          5,
+          -51
+        ]
+      ],
+      "thickness": 2,
+      "mat": "ceramic"
+    },
+    {
+      "op": "line",
+      "from": [
+        -19,
+        13,
+        -46
+      ],
+      "to": [
+        -21,
+        16,
+        -48
+      ],
+      "radius": 0,
+      "mat": "silver"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -14,
+          4,
+          -35
+        ],
+        [
+          -20,
+          11,
+          -46
+        ],
+        [
+          -17,
+          4,
+          -49
+        ]
+      ],
+      "thickness": 2,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -8,
+          1,
+          -21
+        ],
+        [
+          -17,
+          1,
+          -29
+        ],
+        [
+          -18,
+          0,
+          -47
+        ]
+      ],
+      "thickness": 4,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -8,
+          1,
+          -21
+        ],
+        [
+          -18,
+          0,
+          -47
+        ],
+        [
+          -7,
+          0,
+          -43
+        ]
+      ],
+      "thickness": 4,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "cylinder",
+      "axis": 2,
+      "base": [
+        -14,
+        0,
+        -58
+      ],
+      "radius": 5,
+      "height": 20,
+      "mat": "gunmetal",
+      "topRadius": 5
+    },
+    {
+      "op": "cylinder",
+      "axis": 2,
+      "base": [
+        -14,
+        0,
+        -41
+      ],
+      "radius": 5,
+      "height": 14,
+      "mat": "titanium",
+      "topRadius": 2
+    },
+    {
+      "op": "cylinder",
+      "axis": 2,
+      "base": [
+        -14,
+        0,
+        -60
+      ],
+      "radius": 5,
+      "height": 4,
+      "mat": "silver",
+      "topRadius": 5,
+      "innerRadius": 3
+    },
+    {
+      "op": "cylinder",
+      "axis": 2,
+      "base": [
+        -14,
+        0,
+        -59
+      ],
+      "radius": 3,
+      "height": 4,
+      "mat": "cyan",
+      "topRadius": 3,
+      "innerRadius": 1.5
+    },
+    {
+      "op": "cylinder",
+      "axis": 2,
+      "base": [
+        -14,
+        0,
+        -57
+      ],
+      "radius": 2.5,
+      "height": 2,
+      "mat": "carbon"
+    },
+    {
+      "op": "line",
+      "from": [
+        -11,
+        4,
+        -53
+      ],
+      "to": [
+        -17,
+        4,
+        -53
+      ],
+      "radius": 0,
+      "mat": "silver"
+    },
+    {
+      "op": "line",
+      "from": [
+        -11,
+        4,
+        -49
+      ],
+      "to": [
+        -17,
+        4,
+        -49
+      ],
+      "radius": 0,
+      "mat": "silver"
+    },
+    {
+      "op": "line",
+      "from": [
+        -11,
+        4,
+        -45
+      ],
+      "to": [
+        -17,
+        4,
+        -45
+      ],
+      "radius": 0,
+      "mat": "silver"
+    },
+    {
+      "op": "line",
+      "from": [
+        -11,
+        4,
+        -41
+      ],
+      "to": [
+        -17,
+        4,
+        -41
+      ],
+      "radius": 0,
+      "mat": "silver"
+    },
+    {
+      "op": "line",
+      "from": [
+        -11,
+        4,
+        -37
+      ],
+      "to": [
+        -17,
+        4,
+        -37
+      ],
+      "radius": 0,
+      "mat": "silver"
+    },
+    {
+      "op": "line",
+      "from": [
+        -10,
+        -3,
+        -31
+      ],
+      "to": [
+        -10,
+        -4,
+        -53
+      ],
+      "radius": 1,
+      "mat": "carbon"
+    },
+    {
+      "op": "line",
+      "from": [
+        -17,
+        2,
+        -50
+      ],
+      "to": [
+        -17,
+        1,
+        -32
+      ],
+      "radius": 0,
+      "mat": "silver"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -5,
+          4,
+          11
+        ],
+        [
+          -7,
+          3,
+          12
+        ],
+        [
+          -6,
+          3,
+          19
+        ]
+      ],
+      "thickness": 1,
+      "mat": "silver"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -5,
+          4,
+          11
+        ],
+        [
+          -6,
+          3,
+          19
+        ],
+        [
+          -5,
+          4,
+          19
+        ]
+      ],
+      "thickness": 1,
+      "mat": "silver"
+    },
+    {
+      "op": "line",
+      "from": [
+        -5,
+        5,
+        10
+      ],
+      "to": [
+        -5,
+        5,
+        12
+      ],
+      "radius": 0,
+      "mat": "nav"
+    },
+    {
+      "op": "line",
+      "from": [
+        -4,
+        8,
+        -22
+      ],
+      "to": [
+        -5,
+        8,
+        -22
+      ],
+      "radius": 0,
+      "mat": "ivory"
+    },
+    {
+      "op": "line",
+      "from": [
+        -4,
+        8,
+        -19
+      ],
+      "to": [
+        -5,
+        8,
+        -19
+      ],
+      "radius": 0,
+      "mat": "ivory"
+    },
+    {
+      "op": "line",
+      "from": [
+        -4,
+        8,
+        -16
+      ],
+      "to": [
+        -5,
+        8,
+        -16
+      ],
+      "radius": 0,
+      "mat": "ivory"
+    },
+    {
+      "op": "line",
+      "from": [
+        -4,
+        8,
+        -13
+      ],
+      "to": [
+        -5,
+        8,
+        -13
+      ],
+      "radius": 0,
+      "mat": "ivory"
+    },
+    {
+      "op": "line",
+      "from": [
+        -8,
+        4,
+        -6
+      ],
+      "to": [
+        -8,
+        4,
+        -12
+      ],
+      "radius": 0,
+      "mat": "cyan"
+    },
+    {
+      "op": "line",
+      "from": [
+        -6,
+        -2,
+        31
+      ],
+      "to": [
+        -6,
+        -2,
+        34
+      ],
+      "radius": 0,
+      "mat": "nav"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          6,
+          0,
+          43
+        ],
+        [
+          35,
+          0,
+          4
+        ],
+        [
+          27,
+          0,
+          4
+        ]
+      ],
+      "thickness": 4,
+      "mat": "ceramic"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          6,
+          0,
+          43
+        ],
+        [
+          27,
+          0,
+          4
+        ],
+        [
+          12,
+          0,
+          27
+        ]
+      ],
+      "thickness": 4,
+      "mat": "ceramic"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          35,
+          0,
+          4
+        ],
+        [
+          21,
+          0,
+          -25
+        ],
+        [
+          19,
+          0,
+          -16
+        ]
+      ],
+      "thickness": 4,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          35,
+          0,
+          4
+        ],
+        [
+          19,
+          0,
+          -16
+        ],
+        [
+          27,
+          0,
+          4
+        ]
+      ],
+      "thickness": 4,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          21,
+          0,
+          -25
+        ],
+        [
+          8,
+          0,
+          -27
+        ],
+        [
+          12,
+          0,
+          -17
+        ]
+      ],
+      "thickness": 4,
+      "mat": "silver"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          21,
+          0,
+          -25
+        ],
+        [
+          12,
+          0,
+          -17
+        ],
+        [
+          19,
+          0,
+          -16
+        ]
+      ],
+      "thickness": 4,
+      "mat": "silver"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          8,
+          0,
+          -27
+        ],
+        [
+          6,
+          0,
+          43
+        ],
+        [
+          12,
+          0,
+          27
+        ]
+      ],
+      "thickness": 4,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          8,
+          0,
+          -27
+        ],
+        [
+          12,
+          0,
+          27
+        ],
+        [
+          12,
+          0,
+          -17
+        ]
+      ],
+      "thickness": 4,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          9,
+          0,
+          38
+        ],
+        [
+          16,
+          0,
+          32
+        ],
+        [
+          20,
+          0,
+          22
+        ]
+      ],
+      "thickness": 3,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          9,
+          0,
+          38
+        ],
+        [
+          20,
+          0,
+          22
+        ],
+        [
+          14,
+          0,
+          24
+        ]
+      ],
+      "thickness": 3,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          22,
+          2,
+          18
+        ],
+        [
+          31,
+          2,
+          7
+        ],
+        [
+          29,
+          2,
+          4
+        ]
+      ],
+      "thickness": 1,
+      "mat": "ivory"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          22,
+          2,
+          18
+        ],
+        [
+          29,
+          2,
+          4
+        ],
+        [
+          24,
+          2,
+          9
+        ]
+      ],
+      "thickness": 1,
+      "mat": "ivory"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          30,
+          2,
+          2
+        ],
+        [
+          33,
+          2,
+          2
+        ],
+        [
+          25,
+          2,
+          -17
+        ]
+      ],
+      "thickness": 1,
+      "mat": "silver"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          30,
+          2,
+          2
+        ],
+        [
+          25,
+          2,
+          -17
+        ],
+        [
+          23,
+          2,
+          -15
+        ]
+      ],
+      "thickness": 1,
+      "mat": "silver"
+    },
+    {
+      "op": "line",
+      "from": [
+        13,
+        1,
+        25
+      ],
+      "to": [
+        26,
+        1,
+        4
+      ],
+      "radius": 0,
+      "mat": "cyan"
+    },
+    {
+      "op": "line",
+      "from": [
+        26,
+        1,
+        4
+      ],
+      "to": [
+        19,
+        1,
+        -15
+      ],
+      "radius": 0,
+      "mat": "cyan"
+    },
+    {
+      "op": "line",
+      "from": [
+        12,
+        1,
+        -15
+      ],
+      "to": [
+        12,
+        1,
+        23
+      ],
+      "radius": 0,
+      "mat": "cyan"
+    },
+    {
+      "op": "line",
+      "from": [
+        10,
+        3,
+        37
+      ],
+      "to": [
+        31,
+        3,
+        9
+      ],
+      "radius": 0,
+      "mat": "silver"
+    },
+    {
+      "op": "line",
+      "from": [
+        20,
+        3,
+        -22
+      ],
+      "to": [
+        12,
+        3,
+        -24
+      ],
+      "radius": 0,
+      "mat": "ivory"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          7,
+          1,
+          -4
+        ],
+        [
+          18,
+          1,
+          -9
+        ],
+        [
+          32,
+          2,
+          -32
+        ]
+      ],
+      "thickness": 4,
+      "mat": "silver"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          7,
+          1,
+          -4
+        ],
+        [
+          32,
+          2,
+          -32
+        ],
+        [
+          28,
+          2,
+          -47
+        ]
+      ],
+      "thickness": 4,
+      "mat": "silver"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          7,
+          1,
+          -4
+        ],
+        [
+          28,
+          2,
+          -47
+        ],
+        [
+          19,
+          0,
+          -44
+        ]
+      ],
+      "thickness": 4,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          7,
+          1,
+          -4
+        ],
+        [
+          19,
+          0,
+          -44
+        ],
+        [
+          7,
+          -1,
+          -49
+        ]
+      ],
+      "thickness": 4,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          32,
+          2,
+          -32
+        ],
+        [
+          44,
+          3,
+          -52
+        ],
+        [
+          42,
+          3,
+          -54
+        ]
+      ],
+      "thickness": 2,
+      "mat": "silver"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          32,
+          2,
+          -32
+        ],
+        [
+          42,
+          3,
+          -54
+        ],
+        [
+          28,
+          2,
+          -47
+        ]
+      ],
+      "thickness": 2,
+      "mat": "silver"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          15,
+          3,
+          -14
+        ],
+        [
+          30,
+          4,
+          -33
+        ],
+        [
+          25,
+          4,
+          -32
+        ]
+      ],
+      "thickness": 1,
+      "mat": "ceramic"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          29,
+          3,
+          -37
+        ],
+        [
+          42,
+          4,
+          -51
+        ],
+        [
+          41,
+          4,
+          -52
+        ]
+      ],
+      "thickness": 1,
+      "mat": "ceramic"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          29,
+          3,
+          -37
+        ],
+        [
+          41,
+          4,
+          -52
+        ],
+        [
+          28,
+          3,
+          -44
+        ]
+      ],
+      "thickness": 1,
+      "mat": "ceramic"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          10,
+          2,
+          -10
+        ],
+        [
+          20,
+          3,
+          -23
+        ],
+        [
+          12,
+          2,
+          -39
+        ]
+      ],
+      "thickness": 2,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "line",
+      "from": [
+        19,
+        3,
+        -15
+      ],
+      "to": [
+        30,
+        3,
+        -32
+      ],
+      "radius": 0,
+      "mat": "titanium"
+    },
+    {
+      "op": "line",
+      "from": [
+        24,
+        3,
+        -33
+      ],
+      "to": [
+        29,
+        3,
+        -42
+      ],
+      "radius": 0,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "line",
+      "from": [
+        34,
+        4,
+        -46
+      ],
+      "to": [
+        40,
+        4,
+        -50
+      ],
+      "radius": 0,
+      "mat": "ivory"
+    },
+    {
+      "op": "line",
+      "from": [
+        41,
+        4,
+        -51
+      ],
+      "to": [
+        42,
+        4,
+        -52
+      ],
+      "radius": 0,
+      "mat": "nav"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          13,
+          4,
+          -27
+        ],
+        [
+          21,
+          16,
+          -48
+        ],
+        [
+          16,
+          4,
+          -53
+        ]
+      ],
+      "thickness": 4,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          15,
+          5,
+          -34
+        ],
+        [
+          21,
+          15,
+          -48
+        ],
+        [
+          17,
+          5,
+          -51
+        ]
+      ],
+      "thickness": 2,
+      "mat": "ceramic"
+    },
+    {
+      "op": "line",
+      "from": [
+        19,
+        13,
+        -46
+      ],
+      "to": [
+        21,
+        16,
+        -48
+      ],
+      "radius": 0,
+      "mat": "silver"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          14,
+          4,
+          -35
+        ],
+        [
+          20,
+          11,
+          -46
+        ],
+        [
+          17,
+          4,
+          -49
+        ]
+      ],
+      "thickness": 2,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          8,
+          1,
+          -21
+        ],
+        [
+          17,
+          1,
+          -29
+        ],
+        [
+          18,
+          0,
+          -47
+        ]
+      ],
+      "thickness": 4,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          8,
+          1,
+          -21
+        ],
+        [
+          18,
+          0,
+          -47
+        ],
+        [
+          7,
+          0,
+          -43
+        ]
+      ],
+      "thickness": 4,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "cylinder",
+      "axis": 2,
+      "base": [
+        14,
+        0,
+        -58
+      ],
+      "radius": 5,
+      "height": 20,
+      "mat": "gunmetal",
+      "topRadius": 5
+    },
+    {
+      "op": "cylinder",
+      "axis": 2,
+      "base": [
+        14,
+        0,
+        -41
+      ],
+      "radius": 5,
+      "height": 14,
+      "mat": "titanium",
+      "topRadius": 2
+    },
+    {
+      "op": "cylinder",
+      "axis": 2,
+      "base": [
+        14,
+        0,
+        -60
+      ],
+      "radius": 5,
+      "height": 4,
+      "mat": "silver",
+      "topRadius": 5,
+      "innerRadius": 3
+    },
+    {
+      "op": "cylinder",
+      "axis": 2,
+      "base": [
+        14,
+        0,
+        -59
+      ],
+      "radius": 3,
+      "height": 4,
+      "mat": "cyan",
+      "topRadius": 3,
+      "innerRadius": 1.5
+    },
+    {
+      "op": "cylinder",
+      "axis": 2,
+      "base": [
+        14,
+        0,
+        -57
+      ],
+      "radius": 2.5,
+      "height": 2,
+      "mat": "carbon"
+    },
+    {
+      "op": "line",
+      "from": [
+        11,
+        4,
+        -53
+      ],
+      "to": [
+        17,
+        4,
+        -53
+      ],
+      "radius": 0,
+      "mat": "silver"
+    },
+    {
+      "op": "line",
+      "from": [
+        11,
+        4,
+        -49
+      ],
+      "to": [
+        17,
+        4,
+        -49
+      ],
+      "radius": 0,
+      "mat": "silver"
+    },
+    {
+      "op": "line",
+      "from": [
+        11,
+        4,
+        -45
+      ],
+      "to": [
+        17,
+        4,
+        -45
+      ],
+      "radius": 0,
+      "mat": "silver"
+    },
+    {
+      "op": "line",
+      "from": [
+        11,
+        4,
+        -41
+      ],
+      "to": [
+        17,
+        4,
+        -41
+      ],
+      "radius": 0,
+      "mat": "silver"
+    },
+    {
+      "op": "line",
+      "from": [
+        11,
+        4,
+        -37
+      ],
+      "to": [
+        17,
+        4,
+        -37
+      ],
+      "radius": 0,
+      "mat": "silver"
+    },
+    {
+      "op": "line",
+      "from": [
+        10,
+        -3,
+        -31
+      ],
+      "to": [
+        10,
+        -4,
+        -53
+      ],
+      "radius": 1,
+      "mat": "carbon"
+    },
+    {
+      "op": "line",
+      "from": [
+        17,
+        2,
+        -50
+      ],
+      "to": [
+        17,
+        1,
+        -32
+      ],
+      "radius": 0,
+      "mat": "silver"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          5,
+          4,
+          11
+        ],
+        [
+          7,
+          3,
+          12
+        ],
+        [
+          6,
+          3,
+          19
+        ]
+      ],
+      "thickness": 1,
+      "mat": "silver"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          5,
+          4,
+          11
+        ],
+        [
+          6,
+          3,
+          19
+        ],
+        [
+          5,
+          4,
+          19
+        ]
+      ],
+      "thickness": 1,
+      "mat": "silver"
+    },
+    {
+      "op": "line",
+      "from": [
+        5,
+        5,
+        10
+      ],
+      "to": [
+        5,
+        5,
+        12
+      ],
+      "radius": 0,
+      "mat": "nav"
+    },
+    {
+      "op": "line",
+      "from": [
+        4,
+        8,
+        -22
+      ],
+      "to": [
+        5,
+        8,
+        -22
+      ],
+      "radius": 0,
+      "mat": "ivory"
+    },
+    {
+      "op": "line",
+      "from": [
+        4,
+        8,
+        -19
+      ],
+      "to": [
+        5,
+        8,
+        -19
+      ],
+      "radius": 0,
+      "mat": "ivory"
+    },
+    {
+      "op": "line",
+      "from": [
+        4,
+        8,
+        -16
+      ],
+      "to": [
+        5,
+        8,
+        -16
+      ],
+      "radius": 0,
+      "mat": "ivory"
+    },
+    {
+      "op": "line",
+      "from": [
+        4,
+        8,
+        -13
+      ],
+      "to": [
+        5,
+        8,
+        -13
+      ],
+      "radius": 0,
+      "mat": "ivory"
+    },
+    {
+      "op": "line",
+      "from": [
+        8,
+        4,
+        -6
+      ],
+      "to": [
+        8,
+        4,
+        -12
+      ],
+      "radius": 0,
+      "mat": "cyan"
+    },
+    {
+      "op": "line",
+      "from": [
+        6,
+        -2,
+        31
+      ],
+      "to": [
+        6,
+        -2,
+        34
+      ],
+      "radius": 0,
+      "mat": "nav"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -5,
+          -5,
+          18
+        ],
+        [
+          5,
+          -5,
+          18
+        ],
+        [
+          6,
+          -6,
+          -20
+        ]
+      ],
+      "thickness": 2,
+      "mat": "carbon"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -5,
+          -5,
+          18
+        ],
+        [
+          6,
+          -6,
+          -20
+        ],
+        [
+          -6,
+          -6,
+          -20
+        ]
+      ],
+      "thickness": 2,
+      "mat": "carbon"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -3,
+          -5,
+          -20
+        ],
+        [
+          3,
+          -5,
+          -20
+        ],
+        [
+          3,
+          -5,
+          -54
+        ]
+      ],
+      "thickness": 2,
+      "mat": "titanium"
+    },
+    {
+      "op": "triangle",
+      "points": [
+        [
+          -3,
+          -5,
+          -20
+        ],
+        [
+          3,
+          -5,
+          -54
+        ],
+        [
+          -3,
+          -5,
+          -54
+        ]
+      ],
+      "thickness": 2,
+      "mat": "titanium"
+    },
+    {
+      "op": "line",
+      "from": [
+        -3,
+        -6,
+        -44
+      ],
+      "to": [
+        3,
+        -6,
+        -44
+      ],
+      "radius": 0,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "line",
+      "from": [
+        -3,
+        -6,
+        -40
+      ],
+      "to": [
+        3,
+        -6,
+        -40
+      ],
+      "radius": 0,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "line",
+      "from": [
+        -3,
+        -6,
+        -36
+      ],
+      "to": [
+        3,
+        -6,
+        -36
+      ],
+      "radius": 0,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "line",
+      "from": [
+        -3,
+        -6,
+        -32
+      ],
+      "to": [
+        3,
+        -6,
+        -32
+      ],
+      "radius": 0,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "line",
+      "from": [
+        -3,
+        -6,
+        -28
+      ],
+      "to": [
+        3,
+        -6,
+        -28
+      ],
+      "radius": 0,
+      "mat": "gunmetal"
+    },
+    {
+      "op": "box",
+      "a": [
+        -2,
+        7,
+        2
+      ],
+      "b": [
+        2,
+        8,
+        4
+      ],
+      "mat": "silver"
+    },
+    {
+      "op": "box",
+      "a": [
+        -1,
+        8,
+        -6
+      ],
+      "b": [
+        1,
+        8,
+        -6
+      ],
+      "mat": "titanium"
+    },
+    {
+      "op": "box",
+      "a": [
+        -1,
+        8,
+        -9
+      ],
+      "b": [
+        1,
+        8,
+        -9
+      ],
+      "mat": "titanium"
+    },
+    {
+      "op": "box",
+      "a": [
+        -1,
+        8,
+        -12
+      ],
+      "b": [
+        1,
+        8,
+        -12
+      ],
+      "mat": "titanium"
+    },
+    {
+      "op": "box",
+      "a": [
+        -1,
+        8,
+        -15
+      ],
+      "b": [
+        1,
+        8,
+        -15
+      ],
+      "mat": "titanium"
+    },
+    {
+      "op": "box",
+      "a": [
+        -1,
+        8,
+        -18
+      ],
+      "b": [
+        1,
+        8,
+        -18
+      ],
+      "mat": "titanium"
+    }
+  ]
+}

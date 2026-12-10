@@ -1,0 +1,62 @@
+[
+  {
+    "id": "01-dry-fork",
+    "title": "DRY FORK",
+    "subtitle": "A tall fork with an open, broken crown",
+    "base": [
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "id": "02-wind-bent",
+    "title": "WIND BENT",
+    "subtitle": "A low, asymmetric tree shaped by wind",
+    "base": [
+      64,
+      0,
+      0
+    ]
+  },
+  {
+    "id": "03-hollow-stump",
+    "title": "HOLLOW STUMP",
+    "subtitle": "A shattered stump with an open heartwood split",
+    "base": [
+      136,
+      0,
+      0
+    ]
+  },
+  {
+    "id": "04-twisted-hook",
+    "title": "TWISTED HOOK",
+    "subtitle": "A sinuous spine and a downward hook",
+    "base": [
+      0,
+      0,
+      67
+    ]
+  },
+  {
+    "id": "05-salt-antler",
+    "title": "SALT ANTLER",
+    "subtitle": "Sun-bleached, multi-pronged skeleton",
+    "base": [
+      64,
+      0,
+      67
+    ]
+  },
+  {
+    "id": "06-dune-crawler",
+    "title": "DUNE CRAWLER",
+    "subtitle": "Low exposed roots and a sprawling scrub crown",
+    "base": [
+      136,
+      0,
+      67
+    ]
+  }
+]

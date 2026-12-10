@@ -1,8 +1,8 @@
 // Generates the forward-swept-wing aerospace craft recipe files.
-// Writes examples/scifi-jet-fsw/ops.json plus numbered append chunks.
+// Writes 示例/scifi-jet-fsw/ops.json plus numbered append chunks.
 import { writeFileSync } from 'node:fs';
 
-const OUT = 'examples/scifi-jet-fsw';
+const OUT = '示例/scifi-jet-fsw';
 const ops = [];
 const push = (op) => ops.push(op);
 const box = (a, b, mat) => push({ op: 'box', a, b, mat });

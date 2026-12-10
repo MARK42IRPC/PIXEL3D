@@ -1,0 +1,114 @@
+[
+  {
+    "material": "Marigold",
+    "mode": "linear",
+    "radius": 2,
+    "controls": 16,
+    "closedCells": 2964,
+    "addedByClosing": 165
+  },
+  {
+    "material": "Persimmon",
+    "mode": "linear",
+    "radius": 1,
+    "controls": 16,
+    "closedCells": 716,
+    "addedByClosing": 33
+  },
+  {
+    "material": "Pale brass",
+    "mode": "linear",
+    "radius": 2,
+    "controls": 4,
+    "closedCells": 1098,
+    "addedByClosing": 239
+  },
+  {
+    "material": "Marigold",
+    "mode": "linear",
+    "radius": 1,
+    "controls": 4,
+    "closedCells": 120,
+    "addedByClosing": 23
+  },
+  {
+    "material": "Orchid",
+    "mode": "bezier",
+    "radius": 2,
+    "controls": 16,
+    "closedCells": 3691,
+    "addedByClosing": 352
+  },
+  {
+    "material": "Guava",
+    "mode": "bezier",
+    "radius": 1,
+    "controls": 16,
+    "closedCells": 900,
+    "addedByClosing": 82
+  },
+  {
+    "material": "Pearl pink",
+    "mode": "bezier",
+    "radius": 1,
+    "controls": 6,
+    "closedCells": 249,
+    "addedByClosing": 47
+  },
+  {
+    "material": "Pearl pink",
+    "mode": "bezier",
+    "radius": 1,
+    "controls": 6,
+    "closedCells": 249,
+    "addedByClosing": 44
+  },
+  {
+    "material": "Pearl pink",
+    "mode": "bezier",
+    "radius": 1,
+    "controls": 6,
+    "closedCells": 240,
+    "addedByClosing": 40
+  },
+  {
+    "material": "Pearl pink",
+    "mode": "bezier",
+    "radius": 1,
+    "controls": 6,
+    "closedCells": 240,
+    "addedByClosing": 44
+  },
+  {
+    "material": "Sea glass",
+    "mode": "catmull-rom",
+    "radius": 2,
+    "controls": 12,
+    "closedCells": 2962,
+    "addedByClosing": 226
+  },
+  {
+    "material": "Lagoon blue",
+    "mode": "catmull-rom",
+    "radius": 2,
+    "controls": 12,
+    "closedCells": 2962,
+    "addedByClosing": 230
+  },
+  {
+    "material": "Foam",
+    "mode": "catmull-rom",
+    "radius": 1,
+    "controls": 7,
+    "closedCells": 220,
+    "addedByClosing": 38
+  },
+  {
+    "material": "Foam",
+    "mode": "catmull-rom",
+    "radius": 1,
+    "controls": 7,
+    "closedCells": 220,
+    "addedByClosing": 29
+  }
+]

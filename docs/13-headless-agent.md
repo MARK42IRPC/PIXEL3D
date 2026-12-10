@@ -10,8 +10,8 @@ CLI 可以独立使用。先安装项目依赖，建议使用 Node.js 22.12+ 或
 
 ```powershell
 $pond = 'artifacts/agent/my-pond'
-node tools/agent/cli.mjs apply --project $pond --file examples/pond-lotus-tree/ops.json --fresh --dry-run
-node tools/agent/cli.mjs apply --project $pond --file examples/pond-lotus-tree/ops.json --fresh --label first-model
+node tools/agent/cli.mjs apply --project $pond --file "示例/pond-lotus-tree/ops.json" --fresh --dry-run
+node tools/agent/cli.mjs apply --project $pond --file "示例/pond-lotus-tree/ops.json" --fresh --label first-model
 node tools/agent/cli.mjs review --project $pond --views sheet --size 960x720 --footprint 128x128 --min-score 90 --max-detached 0
 node tools/agent/cli.mjs preview --project $pond --views hero --focus=48,-1,54,108,12,102 --elevation=36 --out "$pond/detail"
 node tools/agent/cli.mjs export --project $pond --kind glb --texels 4 --out "$pond/exports/pond-lotus-tree.glb"
@@ -26,7 +26,7 @@ node tools/agent/cli.mjs verify --project $pond --file "$pond/exports/pond-lotus
 
 | 操作 | 用途 |
 | --- | --- |
-| `box`、`wedge`、`ellipsoid`、`cylinder`、`line`、`disc` | 基本与硬表面形体。`wedge` 生成斜坡/楔形装甲（支持 `invert` 倒置）；`cylinder`/`disc` 支持 `innerRadius` 直接生成空心圆筒或星环而不破坏内部体素；`mode: "fill"` 只填空格。 |
+| `box`、`wedge`、`ellipsoid`、`cylinder`、`line`、`disc`、`triangle` | 基本与硬表面形体。`triangle` 用三个非共线网格点生成带厚度的实心斜面。`wedge` 生成斜坡/楔形装甲（支持 `invert` 倒置）；`cylinder`/`disc` 支持 `innerRadius` 直接生成空心圆筒或星环而不破坏内部体素；`mode: "fill"` 只填空格。 |
 | `clear`、`flatten` | 清空区域，或清除指定高度以上体素并可设置顶层材质。 |
 | `repaint` | 给区域内已有体素换材质。可用 `from` 指定原材质。 |
 | `copy`、`move`、`mirror` | 复制、移动或镜像已有体素。`copy` 支持 `count`（1–64）线性阵列；`offset` 是世界坐标位移。`mirror` 沿选区盒中线将负半侧复制到正半侧，不受编辑器镜像原点或模式影响。 |
@@ -95,4 +95,4 @@ node tools/agent/cli.mjs verify --project $pond --file "$pond/exports/pond-lotus
 | 反复从头出图容易覆盖上一轮，批次出错或改色出界也不好退回。 | 增加试运行、变更边界、区域保护、快照以及局部 `repaint`、`copy`、`move`。预览支持独立输出目录。 |
 | 全尺寸网格导出曾因 JS 展开过多顶点失败，未压缩贴图让测试 GLB 达到约 53 MB。 | 改为定长数组复制网格，导出时用无损 PNG 压缩，再从实际 GLB 回读材质和像素。 |
 
-成品记录见 [结构和六视角报告](../artifacts/agent/pond-128/preview/review.json) 与 [GLB 回读报告](../artifacts/agent/pond-128/exports/glb-report.json)。
+荷塘成品见 [六视角预览](../示例/feature-demos/pond-128/preview.png) 与 [可编辑工程](../示例/feature-demos/pond-128/scene.pixel3d.json)。相关的 [历史结构报告](../示例/feature-demos/pond-128/validation/review.json) 和 [历史 GLB 回读报告](../示例/feature-demos/pond-128/validation/glb-report.json) 保留原运行路径。其他作品见 [示例索引](../示例/README.md)。

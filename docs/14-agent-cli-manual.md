@@ -52,7 +52,7 @@ node tools/agent/cli.mjs verify --file "$p/exports/model.glb" --out "$p/verified
 
 批次接受操作数组，或包含 `ops`、可选 `materials`、`name`、`note` 的对象。单批最多 256 条；`--file` 最大 4 MiB。材质按名称引用，常用字段 `name`、`baseColor`、`metallic`、`roughness`、`emissive`、`emissiveIntensity`、`subsurface`、`randomization`。同名定义修改所有引用该材质的体素；局部换材质用新材质加 `repaint`。
 
-- 原语：`box`、`wedge`、`ellipsoid`、`cylinder`、`disc`、`line`、`curve`。圆筒和圆盘可用 `innerRadius`。
+- 原语：`box`、`wedge`、`ellipsoid`、`cylinder`、`disc`、`line`、`curve`、`triangle`。圆筒和圆盘可用 `innerRadius`。
 - 区域编辑：`clear`、`flatten`、`repaint`、`copy`、`move`、`mirror`、`rotate`、`radialArray`。
 - 工程和标记：`setProjectSettings`、`setOrigin`、`clearOrigin`、`setMirrorOrigin`、`clearMirrorOrigin`、`placeEmpty`、`editEmpty`、`removeEmpty`。
 - 地形与自然配方：`landscape`、`pond`、`path`、`tree`、`bloom`、`pad`、`lilyCluster`、`rock`、`reeds`、`bush`、`flowers`、`mushroom`。
@@ -77,6 +77,12 @@ node tools/agent/cli.mjs verify --file "$p/exports/model.glb" --out "$p/verified
 { "op": "curve", "type": "catmull-rom", "points": [[0,0,0],[2,8,2],[6,14,3],[8,18,3]], "radius": 4, "endRadius": 0, "interpolation": "ease-out", "section": "ellipse", "aspect": 0.5, "mat": "copper" }
 ```
 
+`triangle` 接收三个非共线整数网格点和 `thickness`（1–12 格，默认 1）。厚度沿面的法线展开；为避免偶数厚度多出一层，偶数时沿法线的主轴正方向偏半格，顶点顺序不影响结果。斜面会覆盖与实体内部相交的格，实际轴向投影层数可多于法线厚度。支持 `mode: "replace"`（默认）、`"fill"`、`"clear"`，清除时不传 `mat`，并遵守保护区。编辑器中右键依次放三个点，第三点有效时立即生成，可撤销整面。
+
+```json
+{ "op": "triangle", "points": [[0,4,0],[22,6,12],[0,4,28]], "thickness": 3, "mat": "copper" }
+```
+
 `rotate` 的 `turns` 为 0–3 个四分之一圈，按右手规则；`radialArray` 的 `count` 包含原件，整圈不重复首尾，扇区包含终点，非整格位置会量化到体素坐标。区域变换不搬动或复制标记。建议先分别试运行，检查目标范围及碰撞行为。
 
 ## 预览与验收参数
@@ -97,4 +103,4 @@ node tools/agent/cli.mjs verify --file "$p/exports/model.glb" --out "$p/verified
 - 延时摄影：`--kind timelapse --duration <秒>`，或使用 `--fps` 与 `--hold`；两种设置方式互斥。`--frames` 可另外输出 PNG 序列，不支持拆件。
 - GLB 导出之后运行 `verify`；它对照实际文件生成回读预览和报告。渲染无法代替结构和材质数据核查。
 
-复杂地形配方和工程约定可继续参照[无头建模文档](<13-headless-agent.md>)。
+成品预览、可编辑工程和可重建配方见 [示例索引](../示例/README.md)。复杂地形配方和工程约定可继续参照[无头建模文档](<13-headless-agent.md>)。

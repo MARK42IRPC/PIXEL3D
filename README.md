@@ -1,133 +1,115 @@
 # PIXEL3D
 
-浏览器里的体素建模器：用 Minecraft 的方式搭建，用 PBR 材质出图，导出 GLB / FBX / STL。
+**目录**：[项目定位](#项目定位) · [主要功能](#主要功能) · [快速开始](#快速开始) · [打开示例](#打开示例) · [基本操作](#基本操作) · [保存与导出](#保存与导出) · [命令行建模](#命令行建模) · [目录索引](#目录索引) · [技术细节](#技术细节)
 
-## 当前状态 — v0.1（可运行骨架）
+## 项目定位
 
-- 稀疏体素世界（32³ chunk + u8 调色板），CPU DDA 拾取
-- 左键摧毁、右键放置、中键拾取；拖动连续编辑；笔画级撤销/重做
-- 9 格快捷栏，按 `E` 打开材质库，给任意槽位绑定材质
-- 材质级 PBR 编辑（基础色 / 金属度 / 粗糙度 / 自发光 / 次表面量），修改立即作用于所有使用该材质的体素；自发光可超过 1，真实强度参与传播，仅在最终烘焙贴图合成时截断至 1
-- 放置随机化：色调 / 饱和度 / 明度 / 金属度 / 粗糙度 / 自发光 / 次表面七项 0–100% 滑杆，按世界坐标稳定生成逐体素差异
-- 建造笔刷：单点 / 长条 / 平面 / 球体 / 立方体，按 `B` 换形状、`R` 循环 7 种方向（跟随法线，或锁定 +X/-X/+Y/-Y/+Z/-Z），`C` 换锚点、`L` 调尺寸
-- 建造工具 → 随机化偏移放置：对单点、各形状笔刷和曲线共用；按边长 `2 × 随机核半径 + 1` 的空间区域，以概率选取待偏移方块。100% 尝试偏移所有待放置方块；目标受阻时保留原位。距离是最大偏移格数，可锁定 ±X／±Y／±Z，移除不受影响。
-- 每 5 分钟自动保存同一工程的最新快照到本地，按工程名保留 3 份，可从导出面板的自动保存列表恢复
-- 光栅化预览（PBR + 环境光 + 阴影 + AO + 次表面透光）
-- 光追预览（CPU 渐进路径追踪，brick DDA 加速，相机静止时累积）
-- 导出 GLB（PBR 因子、共面拓扑合并，随机化材质自动生成表面图集）；准确光追烘焙默认由 Worker 调度硬件 WebGPU，支持 CPU 参考与显式回退、逐像素多次反弹、设备/进度/取消、未收敛拒绝导出、锐边 UV 孤岛与 4px 出血，固定四张命名无损 PNG：基础色 × AO / 自身发光 + 直接光 + 间接光 / PBR（含 SSS.A）/ 法线。另支持二进制 STL（可选 mm/体素）、工程 JSON；导出面板标题栏可直接导入工程
-- 空场景启动，右键直接在基准平面放置第一块；演示场景仍可从导出面板载入
-- 光追预览优先使用 WebGPU compute，自动回退 CPU
-- 光栅预览可选 Blender 自带 CC0 HDR（摄影棚 / 日落 / 夜景），并有程序化回退
-- 放置/摧毁带程序化音效与体素粒子，左右键各自 140 ms 冷却
+**PIXEL3D 是一个在浏览器里用方块做 3D 模型的编辑器。** 操作像搭积木：选一种材质，放上方块，再用笔刷、曲线或三角面做出更大的造型。它适合制作游戏道具、小场景和概念模型；可以保留可编辑工程，也可以把成品导出到其他 3D 工具。
 
-尚未实现（见 [路线图](docs/06-roadmap.md)）：纹理贴图、FBX 导出、3MF、框选/移动/阵列等生产力工具。文档中给出了完整设计与接入方式。
+第一次使用，不需要了解 PBR、WebGPU 或命令行。可以先从 [示例索引](<示例/README.md>) 挑一个作品，打开工程看看它是怎么搭的。
+
+![三角面工具示例：以带厚度的斜面拼出翡翠燕空天穿梭机](<示例/feature-demos/triangle-shuttle/preview.png>)
+
+## 主要功能
+
+- **搭方块和塑形**：单点、长条、平面、球体、立方体笔刷，支持镜像、随机偏移以及撤销和重做。
+- **做曲线和斜面**：曲线可自动闭合，也可改用变半径做出渐细的枝条；支持圆、方、矩形和椭圆截面。三角面由三个点确定，第三个有效点落下时自动生成，厚度可设为 **1–12 格**。
+- **材质和灯光**：可以调颜色、粗糙度、金属感和自发光等属性。平时用实时预览建模，需要看更细的光照时再切到光追。
+- **保存与交付**：原生工程可重新打开编辑；可导出 GLB、STL，或按相连的体素部件拆分。另可录下建造过程，生成延时摄影。
+- **批量建模**：同一项目也能用 Agent CLI 按 JSON 配方建造、渲染和导出。这个功能是可选的，不影响手动使用。
 
 ## 快速开始
 
-先安装 Node.js 24 LTS（也支持 22.12 及以上的 22.x 版本，以及 26 及以上版本）。Windows 下载或克隆项目后，双击根目录的 `install.bat` 安装锁定的依赖并验证生产构建。安装完成后双击 `start.bat`，即可启动本地开发服务器并打开浏览器。命令行自动安装可以运行 `install.bat --no-pause`。
-
-也可以手动执行：
+1. 安装 [Node.js](https://nodejs.org/)（推荐 **24 LTS**），下载或克隆本项目。如果下载的是 ZIP，先解压。
+2. **Windows**：双击项目根目录的 [安装脚本](<install.bat>)，等待依赖安装和构建检查完成，再双击 [启动脚本](<start.bat>)。浏览器会自动打开；使用时不要关闭启动窗口。
+3. **macOS / Linux，或想用终端启动**：在项目根目录执行下面两条命令。看到 `Local` 地址后，在浏览器打开它（通常是 `http://localhost:5173`；端口被占用时以终端显示为准）。
 
 ```bash
 npm ci --include=dev
-npm run build
 npm run dev
 ```
 
-打开终端提示的地址（默认 `http://localhost:5173`）。点击画布进入第一人称视角。
+首次打开是空场景。**点击画布，向下看准基准网格，右键放第一块，左键拆除。** 鼠标被画布锁住时，按 `Esc` 可以释放。想直接看完整作品，可以跳到下一节。
+
+## 打开示例
+
+所有随项目提供的作品预览、可编辑工程和建模配方都从 **[示例索引](<示例/README.md>)** 进入。也可以从 [更多作品画廊](<示例/gallery/README.md>) 浏览场景和道具。
+
+| 想试什么 | 看图 | 可编辑工程 |
+| --- | --- | --- |
+| 用曲线自动闭合做图案 | [闭合三联](<示例/feature-demos/closed-curve-gallery/preview.png>) | [闭合三联工程](<示例/feature-demos/closed-curve-gallery/scene.pixel3d.json>) |
+| 用变半径曲线做渐细枝条 | [六款荒漠枯木](<示例/feature-demos/desert-deadwoods/preview.png>) | [荒漠枯木工程](<示例/feature-demos/desert-deadwoods/scene.pixel3d.json>) |
+| 用带厚度的三角面做机翼和折面 | [翡翠燕空天穿梭机](<示例/feature-demos/triangle-shuttle/preview.png>) | [翡翠燕工程](<示例/feature-demos/triangle-shuttle/scene.pixel3d.json>) |
+| 看有水面、植被和地形的小场景 | [128×128 荷塘](<示例/feature-demos/pond-128/preview.png>) | [荷塘工程](<示例/feature-demos/pond-128/scene.pixel3d.json>) |
+
+启动编辑器后，按 `Ctrl+S` 打开 **工程与导出**，点 **打开工程…**，选一个 `.pixel3d.json`。如果从仓库网页浏览示例，先下载原始文件，不要把预览 PNG 当成工程导入。打开另一个工程会切换当前场景；有未保存的作品，先导出工程 JSON。
+
+## 基本操作
+
+| 想做什么 | 怎么操作 |
+| --- | --- |
+| 进入视角、走动 | 点击画布；用 `W A S D` 移动，`空格` 上升，`Shift` 下降，`Esc` 释放鼠标。 |
+| 放置、拆除、取材质 | `右键` 放置，`左键` 拆除，`中键` 或 `F` 取准星对准的材质。 |
+| 换材质或笔刷 | 用 `1`–`9` 或滚轮换槽位；`E` 打开菜单，`L` 直达建造工具。 |
+| 画一条曲线 | 选 **曲线**，右键依次选控制点，按 `Y` 放置、`N` 沿曲线消除。想首尾相连就开 **自动闭合**；它与 **变半径** 互斥。 |
+| 做一块三角面 | 选 **三角面**，先设厚度，再右键选三个不共线的点。前两点只记录位置，第三点自动建面；提交前 `Backspace` 可移除最后一个点。 |
+| 改错或从外面看模型 | `Ctrl+Z` 撤销，`Ctrl+Shift+Z` 重做；点顶栏 **环绕** 用鼠标检查外形。 |
+| 找更多快捷键 | 按 `H` 或 `F1` 打开帮助。 |
+
+## 保存与导出
+
+按 `Ctrl+S` 到 **工程与导出**，按用途选格式：
+
+| 用途 | 选择 |
+| --- | --- |
+| 留着下次继续搭、分享给其他 PIXEL3D 用户 | **工程 JSON**（`.pixel3d.json`）：保留体素、材质和场景标记。 |
+| 导入 Blender、游戏引擎或 glTF 查看器 | **GLB**（`.glb`）：保留 PBR 材质；第一次导出建议先用普通 GLB。 |
+| 希望把模型自身的光照烘进贴图 | **GLB · 光追烘焙**：更耗时；浏览器支持硬件 WebGPU 时可以加速。 |
+| 送到 3D 打印切片器 | **STL**（`.stl`）：只保留几何，不包含配色和材质。 |
+
+浏览器自动保存可在同一页面查找，但它是本机浏览器中的备份，不替代下载工程文件。想录制建造过程，可在顶栏开启录帧，再从 **工程与导出 → 延时摄影** 导出。
+
+## 命令行建模
+
+只想手动搭模型，可以跳过这一节。Agent CLI 适合把操作写成可重复执行的 JSON 配方，在不打开编辑器的情况下生成工程、预览或 GLB。
+
+下面以荷塘配方为例：先试运行（不写入），再写入自己的工作目录。这样不会改动项目自带的示例。
 
 ```bash
-npm test        # 核心算法单元测试
-npm run typecheck
-npm run build
-npm run test:bake       # 烘焙数值、能量、贴图及 Worker 边界测试
-npm run test:bake:e2e   # 生产构建 + 复杂 RGB 场景浏览器导出/回读 + 高采样对照
-npm run test:bake:gpu   # 硬件 GPU/CPU 数值对照、独立积分与复杂路径压力测试
+npm run agent -- help --json
+npm run agent -- apply --help --json
+npm run agent -- help --ops --json
+npm run agent -- apply --project artifacts/my-pond --file "示例/pond-lotus-tree/ops.json" --dry-run
+npm run agent -- apply --project artifacts/my-pond --file "示例/pond-lotus-tree/ops.json"
+npm run agent -- review --project artifacts/my-pond --views sheet --footprint 128x128
 ```
 
-烘焙 E2E 默认使用本机 Microsoft Edge，可用 `EDGE_PATH` 指定浏览器可执行文件；需要硬件 WebGPU 和空闲的 5180/5181 端口。结果写入 `artifacts/bake-e2e/`，包含源工程、实际下载的 GLB、四张 PNG、不同视角截图和机器可读报告。GPU 数值测试使用 5182 端口，写入 `artifacts/bake-gpu/`。CPU 高采样参考仍可能持续数分钟，精度目标不会为时间预算自动放宽。GPU 当前实测见 [GPU 烘焙验证报告](docs/12-gpu-bake-verification.md)，首次 CPU 基线见 [原验证报告](docs/11-bake-verification.md)。
+完整参数见 [Agent CLI 中文说明书](<docs/14-agent-cli-manual.md>)，工作流和案例见 [无头建模指南](<docs/13-headless-agent.md>)。在 DeepSeek Harness 中，也可以从项目根目录加载 [`pixel3d-model` 技能](<.dsh/skills/pixel3d-model/SKILL.md>)辅助建模。
 
-## DSH 无头建模
+## 目录索引
 
-从项目根目录打开 DSH 会话，输入 `/pixel3d-model` 和建模需求。技能可批量建模、查看多视角总览和局部特写、检查尺寸及连通性，并导出和回读 PBR GLB。也可以直接运行 CLI。
-
-```powershell
-npm run agent -- help --ops
-npm run agent -- apply --project artifacts/agent/my-pond --file examples/pond-lotus-tree/ops.json --fresh
-npm run agent -- review --project artifacts/agent/my-pond --views sheet --footprint 128x128 --max-detached 0
-```
-
-查看 [Agent CLI 说明书](docs/14-agent-cli-manual.md)、[无头建模与迭代记录](docs/13-headless-agent.md)和[荷塘成品六视角](artifacts/agent/pond-128/preview/contact-sheet.png)。模型可用 `npm run agent -- help --json` 读取命令索引。
-
-## 延时摄影
-
-- 手动建模可在顶栏开启「录帧」，或按「下一帧」只记录下一次有效操作。画笔拖动以一次笔画为单位，撤销、重做和使用中的材质修改也能记录。
-- AI 建模时在单条操作加 `"capture": true`，可用 `"captureLabel"` 加一句说明。`apply --capture` 让批次默认抓帧，单条操作可用 `"capture": false` 跳过。多批次可共用 `--capture-focus x0,y0,z0,x1,y1,z1` 锁定取景范围。
-- 轴测 PNG 的底栏显示操作、方块数量和位置。帧保存在工程 JSON 中。浏览器「导出 → 延时摄影」可下载单帧或导出 WebM。自动快照仍只保存可编辑场景。
-- 选择「按总时长」并输入秒数，导出器会以 24 fps 尽量均匀地分配展示帧，每张图至少显示一帧。CLI 的 `--duration` 对应成片总时长。若要指定每秒播放几张图和末帧停留时间，可用 `--fps` 和 `--hold`。
-- CLI 可用 FFmpeg 导出 MP4，并把所有原始 PNG 一并导出。
-
-```powershell
-npm run agent -- apply --project artifacts/agent/azure-ring --file examples/scifi-azure-ring/ops.json --fresh
-npm run agent -- export --project artifacts/agent/azure-ring --kind timelapse --duration 30 --frames artifacts/agent/azure-ring/frames
-```
-
-## 操作
-
-| 操作 | 按键 |
+| 位置 | 内容 |
 | --- | --- |
-| 进入视角 / 锁定鼠标 | 点击画布 |
-| 移动 | `W` `A` `S` `D` |
-| 上升 / 下降 | `Space` / `Shift` |
-| 加速 | 按住 `Ctrl` |
-| 摧毁 | 左键（可拖动） |
-| 放置 | 右键（可拖动） |
-| 拾取材质 | 中键 / `F` |
-| 快捷栏 | `1`–`9` / 滚轮 |
-| 材质库 | `E` |
-| 光追预览 | 设置菜单切换；操作与光栅完全一致，静止后累积 |
-| 基准平面放置 | 空场景右键；网格与 `y=0` 对齐 |
-| 音效 / 粒子 | 顶栏「声」「粒」开关 |
-| 环境光 | 顶栏「HDR」选择 Blender 自带 CC0 贴图 |
-| 释放鼠标（不解锁时） | `Alt` 或 `Esc` |
-| 撤销 / 重做 | `Ctrl+Z` / `Ctrl+Shift+Z` |
-| 环绕查看 | 顶栏「环绕」按钮（此时不编辑） |
-| 退出鼠标锁定 | `Esc`（浏览器行为，不可拦截） |
+| [示例](<示例/README.md>) | 可浏览的成品图、可编辑工程、示例配方；想看效果先来这里。 |
+| [工具入口](<tools/agent/cli.mjs>) | Agent CLI；从仓库根目录运行。 |
+| [产品定义](<docs/01-product.md>)、[CLI 说明书](<docs/14-agent-cli-manual.md>) | 用户和开发文档。 |
+| [界面](src/ui/)、[编辑器](src/editor/) | 浏览器界面、编辑器状态和操作。 |
+| [体素核心](src/core/)、[渲染](src/render/)、[Agent 建模](src/agent/) | 体素、导出、渲染与无头建模逻辑。 |
+| [测试](tests/)、[脚本](scripts/) | 自动化测试、烘焙验收和维护脚本。 |
+| `artifacts` | 本地生成的工作工程、测试输出与历史文件；发布示例请放进「示例」。 |
 
-## 目录
+## 技术细节
 
-```
-src/core      体素世界、DDA、网格化、历史、序列化、导出
-src/render    three.js 渲染器、第一人称控制、高亮
-src/editor    编辑器状态与命令
-src/ui        React 界面
-docs          产品 / 架构 / 渲染 / 材质 / 导出 / 路线图 / ADR
-tests         核心算法测试
+项目使用 TypeScript、React、three.js、Vite 和 Vitest。体素按 **32³ 分块**稀疏存储；实时光栅预览用 WebGL2。光追预览与 GLB 光照烘焙是两条独立的计算路径，均支持 WebGPU 与 CPU 回退。普通 GLB 导出、带图集的材质导出和光照烘焙的用途与开销不同，详见导出文档。当前浏览器导出面板提供 GLB、STL 和原生工程 JSON，不包含 FBX / 3MF。
+
+```bash
+npm test              # 回归测试
+npm run typecheck     # TypeScript 检查
+npm run build         # 类型检查与生产构建
+npm run test:agent    # 无头建模 CLI 相关测试
+npm run test:bake     # 烘焙算法与边界测试
 ```
 
-## 文档
-
-- [产品定义](docs/01-product.md)
-- [系统架构](docs/02-architecture.md)
-- [渲染设计](docs/03-rendering.md)
-- [材质与快捷栏](docs/04-materials.md)
-- [导出管线](docs/05-export.md)
-- [路线图](docs/06-roadmap.md)
-- [架构决策记录](docs/07-decisions.md)
-- [工程文件格式](docs/08-file-format.md)
-
-## 视觉规范
-
-- 字体：随仓库附带的 HarmonyOS Sans SC Bold，构建前由 `scripts/subset-font.py` 裁剪为 GB2312 + Latin 的 woff2（949 KB），自托管于 `public/fonts/`，不依赖外部 CDN。
-- 形状：全界面直角，无圆角；阴影用硬偏移而非模糊。
-- 配色：亮青 `#3ff5e4` → 黑 `#04070a`，青只用于选中、值和强调。
-- 质地：控件表面叠加 2px 像素噪点，读起来像屏幕而不是玻璃。
-- HDR：`public/hdri` 来自 Steam 版 Blender 的 World Studio Light 资源，Poly Haven / Greg Zaal 制作，CC0 许可。
-- 字体重新生成：替换根目录 `.ttf` 后执行
-  `python scripts/subset-font.py`（需要 `fonttools`）。
-
-## 技术栈
-
-TypeScript · React 19 · three.js（WebGL2 光栅化）· Vite · Vitest。光追预览按文档接入 WebGPU compute；FBX 与高质量离线渲染通过本地 sidecar（Blender headless）完成。
-
-光追预览与准确烘焙各有独立的 WebGPU compute 路径和 CPU 回退。准确烘焙使用完整导出积分器及收敛检查，不复用预览的交互近似。浏览器不提供硬件 WebGPU 时可以运行 CPU 版本；界面会显示所用设备和回退原因。
+- [系统架构](<docs/02-architecture.md>) · [渲染设计](<docs/03-rendering.md>) · [材质与快捷栏](<docs/04-materials.md>) · [导出管线](<docs/05-export.md>)
+- [工程文件格式](<docs/08-file-format.md>) · [烘焙导出规范](<docs/10-bake-export-spec.md>) · [CPU 验证报告](<docs/11-bake-verification.md>) · [WebGPU 验证报告](<docs/12-gpu-bake-verification.md>)
+- [路线图](<docs/06-roadmap.md>) · [架构决策记录](<docs/07-decisions.md>)

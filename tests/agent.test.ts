@@ -6,7 +6,7 @@ import { lineCells } from '../src/agent/shapes';
 import { readProject, toProjectFile } from '../src/agent/project';
 import { emptyProject, parseProject, serializeProject } from '../src/core/serialize';
 import { reviewScene, sliceMap } from '../src/agent/analyze';
-import example from '../examples/pond-lotus-tree/ops.json';
+import example from '../示例/pond-lotus-tree/ops.json';
 import { cameraFor, resolveViews } from '../src/agent/views';
 
 function nature() {

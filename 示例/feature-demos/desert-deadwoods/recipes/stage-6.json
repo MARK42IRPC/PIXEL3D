@@ -1,0 +1,567 @@
+{
+  "name": "Desert Deadwoods • Six silhouettes",
+  "materials": [],
+  "ops": [
+    {
+      "op": "curve",
+      "type": "catmull-rom",
+      "points": [
+        [
+          136,
+          3,
+          67
+        ],
+        [
+          131,
+          3,
+          67
+        ],
+        [
+          124,
+          1,
+          66
+        ],
+        [
+          117,
+          0,
+          66
+        ]
+      ],
+      "radius": 3,
+      "endRadius": 0,
+      "interpolation": "smoothstep",
+      "section": "ellipse",
+      "aspect": 0.65,
+      "mat": "bark",
+      "captureLabel": "Exposed root"
+    },
+    {
+      "op": "curve",
+      "type": "catmull-rom",
+      "points": [
+        [
+          136,
+          4,
+          67
+        ],
+        [
+          133,
+          3,
+          64
+        ],
+        [
+          129,
+          1,
+          60
+        ],
+        [
+          125,
+          0,
+          56
+        ]
+      ],
+      "radius": 3,
+      "endRadius": 0,
+      "interpolation": "smoothstep",
+      "section": "ellipse",
+      "aspect": 0.65,
+      "mat": "heart",
+      "captureLabel": "Exposed root"
+    },
+    {
+      "op": "curve",
+      "type": "catmull-rom",
+      "points": [
+        [
+          136,
+          3,
+          67
+        ],
+        [
+          140,
+          3,
+          67
+        ],
+        [
+          147,
+          0,
+          66
+        ],
+        [
+          153,
+          0,
+          66
+        ]
+      ],
+      "radius": 2,
+      "endRadius": 0,
+      "interpolation": "smoothstep",
+      "section": "ellipse",
+      "aspect": 0.74,
+      "mat": "bark",
+      "captureLabel": "Exposed root"
+    },
+    {
+      "op": "curve",
+      "type": "catmull-rom",
+      "points": [
+        [
+          136,
+          4,
+          67
+        ],
+        [
+          139,
+          3,
+          64
+        ],
+        [
+          144,
+          0,
+          61
+        ],
+        [
+          149,
+          0,
+          57
+        ]
+      ],
+      "radius": 2,
+      "endRadius": 0,
+      "interpolation": "smoothstep",
+      "section": "ellipse",
+      "aspect": 0.74,
+      "mat": "bark",
+      "captureLabel": "Exposed root"
+    },
+    {
+      "op": "curve",
+      "type": "catmull-rom",
+      "points": [
+        [
+          136,
+          3,
+          67
+        ],
+        [
+          137,
+          3,
+          70
+        ],
+        [
+          138,
+          0,
+          75
+        ],
+        [
+          139,
+          0,
+          80
+        ]
+      ],
+      "radius": 2,
+      "endRadius": 0,
+      "interpolation": "smoothstep",
+      "section": "ellipse",
+      "aspect": 0.74,
+      "mat": "heart",
+      "captureLabel": "Exposed root"
+    },
+    {
+      "op": "curve",
+      "type": "catmull-rom",
+      "points": [
+        [
+          136,
+          4,
+          67
+        ],
+        [
+          134,
+          3,
+          70
+        ],
+        [
+          131,
+          0,
+          74
+        ],
+        [
+          128,
+          0,
+          78
+        ]
+      ],
+      "radius": 2,
+      "endRadius": 0,
+      "interpolation": "smoothstep",
+      "section": "ellipse",
+      "aspect": 0.74,
+      "mat": "bark",
+      "captureLabel": "Exposed root"
+    },
+    {
+      "op": "curve",
+      "type": "catmull-rom",
+      "points": [
+        [
+          136,
+          0,
+          67
+        ],
+        [
+          136,
+          5,
+          67
+        ],
+        [
+          133,
+          10,
+          69
+        ],
+        [
+          129,
+          13,
+          70
+        ],
+        [
+          124,
+          15,
+          70
+        ],
+        [
+          116,
+          17,
+          69
+        ]
+      ],
+      "radius": 5,
+      "endRadius": 1,
+      "interpolation": "linear",
+      "section": "ellipse",
+      "aspect": 0.79,
+      "mat": "bark",
+      "captureLabel": "Trunk"
+    },
+    {
+      "op": "curve",
+      "type": "catmull-rom",
+      "points": [
+        [
+          136,
+          5,
+          67
+        ],
+        [
+          141,
+          9,
+          68
+        ],
+        [
+          147,
+          11,
+          68
+        ],
+        [
+          153,
+          14,
+          69
+        ],
+        [
+          159,
+          17,
+          70
+        ],
+        [
+          161,
+          21,
+          71
+        ]
+      ],
+      "radius": 4,
+      "endRadius": 0,
+      "interpolation": "ease-in",
+      "section": "ellipse",
+      "aspect": 0.66,
+      "mat": "aged",
+      "captureLabel": "Branch / detail"
+    },
+    {
+      "op": "curve",
+      "type": "catmull-rom",
+      "points": [
+        [
+          133,
+          10,
+          69
+        ],
+        [
+          131,
+          14,
+          65
+        ],
+        [
+          129,
+          19,
+          63
+        ],
+        [
+          126,
+          23,
+          60
+        ],
+        [
+          122,
+          24,
+          59
+        ]
+      ],
+      "radius": 3,
+      "endRadius": 0,
+      "interpolation": "ease-in",
+      "section": "ellipse",
+      "aspect": 0.7,
+      "mat": "sunwood",
+      "captureLabel": "Branch / detail"
+    },
+    {
+      "op": "curve",
+      "type": "catmull-rom",
+      "points": [
+        [
+          141,
+          9,
+          68
+        ],
+        [
+          146,
+          9,
+          65
+        ],
+        [
+          153,
+          11,
+          60
+        ],
+        [
+          159,
+          16,
+          58
+        ]
+      ],
+      "radius": 2,
+      "endRadius": 0,
+      "interpolation": "ease-in",
+      "section": "ellipse",
+      "aspect": 0.75,
+      "mat": "bark",
+      "captureLabel": "Branch / detail"
+    },
+    {
+      "op": "curve",
+      "type": "catmull-rom",
+      "points": [
+        [
+          124,
+          15,
+          70
+        ],
+        [
+          120,
+          17,
+          73
+        ],
+        [
+          117,
+          21,
+          75
+        ],
+        [
+          112,
+          23,
+          76
+        ]
+      ],
+      "radius": 2,
+      "endRadius": 0,
+      "interpolation": "ease-out",
+      "section": "ellipse",
+      "aspect": 0.75,
+      "mat": "aged",
+      "captureLabel": "Branch / detail"
+    },
+    {
+      "op": "curve",
+      "type": "catmull-rom",
+      "points": [
+        [
+          153,
+          14,
+          69
+        ],
+        [
+          152,
+          18,
+          72
+        ],
+        [
+          154,
+          23,
+          74
+        ],
+        [
+          158,
+          27,
+          75
+        ]
+      ],
+      "radius": 2,
+      "endRadius": 0,
+      "interpolation": "ease-in",
+      "section": "ellipse",
+      "aspect": 0.79,
+      "mat": "sunwood",
+      "captureLabel": "Branch / detail"
+    },
+    {
+      "op": "curve",
+      "type": "catmull-rom",
+      "points": [
+        [
+          147,
+          11,
+          68
+        ],
+        [
+          149,
+          13,
+          72
+        ],
+        [
+          148,
+          16,
+          74
+        ]
+      ],
+      "radius": 1,
+      "endRadius": 0,
+      "interpolation": "ease-in",
+      "section": "circle",
+      "mat": "bleach",
+      "captureLabel": "Branch / detail"
+    },
+    {
+      "op": "curve",
+      "type": "catmull-rom",
+      "points": [
+        [
+          117,
+          21,
+          75
+        ],
+        [
+          115,
+          22,
+          79
+        ],
+        [
+          111,
+          23,
+          81
+        ]
+      ],
+      "radius": 1,
+      "endRadius": 0,
+      "interpolation": "ease-in",
+      "section": "circle",
+      "mat": "sunwood",
+      "captureLabel": "Branch / detail"
+    },
+    {
+      "op": "curve",
+      "type": "catmull-rom",
+      "points": [
+        [
+          126,
+          23,
+          60
+        ],
+        [
+          128,
+          24,
+          58
+        ],
+        [
+          128,
+          27,
+          57
+        ]
+      ],
+      "radius": 1,
+      "endRadius": 0,
+      "interpolation": "ease-out",
+      "section": "circle",
+      "mat": "aged",
+      "captureLabel": "Branch / detail"
+    },
+    {
+      "op": "curve",
+      "type": "catmull-rom",
+      "points": [
+        [
+          153,
+          11,
+          60
+        ],
+        [
+          154,
+          11,
+          56
+        ],
+        [
+          158,
+          12,
+          53
+        ]
+      ],
+      "radius": 1,
+      "endRadius": 0,
+      "interpolation": "ease-in",
+      "section": "circle",
+      "mat": "sunwood",
+      "captureLabel": "Branch / detail"
+    },
+    {
+      "op": "curve",
+      "type": "catmull-rom",
+      "points": [
+        [
+          136,
+          3,
+          70
+        ],
+        [
+          133,
+          8,
+          71
+        ],
+        [
+          129,
+          11,
+          73
+        ],
+        [
+          124,
+          13,
+          73
+        ]
+      ],
+      "radius": 1,
+      "endRadius": 0,
+      "interpolation": "ease-in",
+      "section": "circle",
+      "mat": "grain",
+      "captureLabel": "Branch / detail"
+    }
+  ]
+}
