@@ -38,6 +38,11 @@ export interface VoxelHit {
   markerName?: string;
 }
 
+type PointPlacementPreview = (anchor: PlacementCell | null) => {
+  cells: PlacementCell[];
+  points: readonly PlacementCell[];
+};
+
 export interface VoxelRendererEvents {
   onLockChange?: (locked: boolean) => void;
   onHover?: (hit: VoxelHit | null) => void;
@@ -54,10 +59,9 @@ export interface VoxelRendererEvents {
   /** Cells the current brush would write for an anchor cell, mirroring included. */
   previewCells?: (x: number, y: number, z: number, normal: PlacementCell) => PlacementCell[];
   isCurvePlacement?: () => boolean;
-  curvePreview?: (anchor: [number, number, number] | null) => {
-    cells: Array<[number, number, number]>;
-    points: ReadonlyArray<[number, number, number]>;
-  };
+  curvePreview?: PointPlacementPreview;
+  isTrianglePlacement?: () => boolean;
+  trianglePreview?: PointPlacementPreview;
 }
 
 export interface VoxelRendererOptions extends VoxelRendererEvents {
@@ -467,8 +471,10 @@ export class VoxelRenderer {
       return;
     }
     this.markerView.setPreview(null, null);
-    if (this.events.isCurvePlacement?.() && this.events.curvePreview) {
-      const { cells, points } = this.events.curvePreview(anchor);
+    const pointPreview = this.events.isTrianglePlacement?.() ? this.events.trianglePreview
+      : this.events.isCurvePlacement?.() ? this.events.curvePreview : undefined;
+    if (pointPreview) {
+      const { cells, points } = pointPreview(anchor);
       this.previewKey = '';
       if (cells !== this.curveCells) this.rebuildPreview(cells);
       if (points !== this.curvePoints) this.setPreviewInstances(this.curveMarkers, points);
@@ -930,7 +936,7 @@ export class VoxelRenderer {
         this.applyEdit('destroy');
       } else if (event.button === 2) {
         if (!this.editCooldown.tryConsume('place')) return;
-        this.dragging = this.markerTool || this.events.isCurvePlacement?.() ? null : 'place';
+        this.dragging = this.markerTool || this.events.isCurvePlacement?.() || this.events.isTrianglePlacement?.() ? null : 'place';
         this.lastEditKey = '';
         this.applyEdit('place');
       }

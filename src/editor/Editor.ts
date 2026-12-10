@@ -77,6 +77,7 @@ import {
   type CurveRaster,
   type CurveSection,
 } from '../core/curve';
+import { rasterizeTriangle, TRIANGLE_MAX_THICKNESS } from '../core/triangle';
 import {
   AUTOSAVE_INTERVAL_MS,
   deleteAutosave,
@@ -141,6 +142,7 @@ export interface EditorSnapshot {
   brushCells: number;
   brushSizeOpen: boolean;
   curve: { enabled: boolean; mode: CurveMode; radius: number; closed: boolean; points: readonly CurvePoint[] } & CurveToolProfile;
+  triangle: { enabled: boolean; thickness: number; points: readonly CurvePoint[] };
   /** Undo steps currently available, for the readout. */
   historyDepth: number;
   voxelCount: number;
@@ -195,6 +197,15 @@ export class Editor {
   private markerTool: MarkerTool | null = null;
   private markerSlot = 0;
   private markerCells = new Set<string>();
+  private triangleEnabled = false;
+  private triangleThickness = 1;
+  private trianglePoints: readonly CurvePoint[] = [];
+  private triangleCache: {
+    anchor: CurvePoint | null;
+    points: readonly CurvePoint[];
+    raster: ReturnType<typeof rasterizeTriangle> | null;
+    cells: CurvePoint[];
+  } | null = null;
   private curveEnabled = false;
   private curveMode: CurveMode = 'linear';
   private curveRadius = 0;
@@ -257,6 +268,8 @@ export class Editor {
       previewCells: (x, y, z, normal) => this.previewCells(x, y, z, normal),
       isCurvePlacement: () => this.isCurvePlacement(),
       curvePreview: (anchor: CurvePoint | null) => this.curvePreview(anchor),
+      isTrianglePlacement: () => this.isTrianglePlacement(),
+      trianglePreview: (anchor) => this.getTrianglePreview(anchor),
       onCommit: () => this.commitStroke(),
       onCycleHotbar: (delta) => this.cycleHotbar(delta),
       onPick: (hit) => {
@@ -371,6 +384,7 @@ export class Editor {
       ),
       brushSizeOpen: this.brushSizeOpen,
       curve: { enabled: this.isCurvePlacement(), mode: this.curveMode, radius: this.curveRadius, closed: this.curveClosed, points: this.curvePoints, ...this.curveProfile },
+      triangle: { enabled: this.isTrianglePlacement(), thickness: this.triangleThickness, points: this.trianglePoints },
       historyDepth: this.history.depth,
       voxelCount: this.project.world.voxelCount,
       chunkCount: this.project.world.chunks.size,
@@ -402,7 +416,10 @@ export class Editor {
   }
 
   private handleRendererEdit(action: 'place' | 'destroy', x: number, y: number, z: number, normal?: CurvePoint): void {
-    if (!this.isCurvePlacement()) {
+    if (this.isTrianglePlacement()) {
+      if (action === 'place') this.appendTrianglePoint([x, y, z]);
+      else this.applyEditCells(action, [[x, y, z]]);
+    } else if (!this.isCurvePlacement()) {
       this.applyEdit(action, x, y, z, normal);
     } else if (action === 'place') {
       this.appendCurvePoint([x, y, z]);
@@ -430,7 +447,7 @@ export class Editor {
       changed = true;
     }
     if (changed) {
-      if (this.curveEnabled) this.updateCurvePlacement();
+      if (this.curveEnabled || this.triangleEnabled) this.updatePointPlacement();
       else this.schedule();
     }
     return changed;
@@ -518,6 +535,7 @@ export class Editor {
 
   private refreshMarkers(): void {
     this.curveCache = null;
+    this.triangleCache = null;
     this.renderer?.setMarkers(this.project.markers ?? EMPTY_MARKERS, this.project.settings);
     this.renderer?.updateGhost();
     this.schedule();
@@ -544,57 +562,58 @@ export class Editor {
 
   setCurvePlacement(enabled: boolean): void {
     if (enabled && this.markerTool) this.setMarkerTool(null);
+    if (enabled && this.triangleEnabled) this.setTrianglePlacement(false);
     if (enabled === this.curveEnabled) return;
     this.commitStroke();
     this.curveEnabled = enabled;
     this.curvePoints = [];
-    this.updateCurvePlacement();
+    this.updatePointPlacement();
   }
 
   setCurveMode(mode: CurveMode): void {
     if (mode === this.curveMode || !CURVE_MODES.includes(mode)) return;
     this.curveMode = mode;
-    this.updateCurvePlacement();
+    this.updatePointPlacement();
   }
 
   setCurveRadius(radius: number): void {
     const next = clampCurveRadius(radius);
     if (next === this.curveRadius) return;
     this.curveRadius = next;
-    this.updateCurvePlacement();
+    this.updatePointPlacement();
   }
 
   setCurveClosed(closed: boolean): void {
     if (closed === this.curveClosed) return;
     this.curveClosed = closed;
     if (closed) this.curveProfile.variableRadius = false;
-    this.updateCurvePlacement();
+    this.updatePointPlacement();
   }
 
   setCurveVariableRadius(enabled: boolean): void {
     if (enabled === this.curveProfile.variableRadius) return;
     this.curveProfile.variableRadius = enabled;
     if (enabled) this.curveClosed = false;
-    this.updateCurvePlacement();
+    this.updatePointPlacement();
   }
 
   setCurveEndRadius(radius: number): void {
     const next = clampCurveRadius(radius);
     if (next === this.curveProfile.endRadius) return;
     this.curveProfile.endRadius = next;
-    this.updateCurvePlacement();
+    this.updatePointPlacement();
   }
 
   setCurveRadiusInterpolation(interpolation: CurveRadiusInterpolation): void {
     if (interpolation === this.curveProfile.interpolation || !CURVE_RADIUS_INTERPOLATIONS.includes(interpolation)) return;
     this.curveProfile.interpolation = interpolation;
-    this.updateCurvePlacement();
+    this.updatePointPlacement();
   }
 
   setCurveSection(section: CurveSection): void {
     if (section === this.curveProfile.section || !CURVE_SECTIONS.includes(section)) return;
     this.curveProfile.section = section;
-    this.updateCurvePlacement();
+    this.updatePointPlacement();
   }
 
   setCurveAspect(aspect: number): void {
@@ -602,7 +621,7 @@ export class Editor {
     const next = Math.min(CURVE_MAX_ASPECT, Math.max(CURVE_MIN_ASPECT, aspect));
     if (next === this.curveProfile.aspect) return;
     this.curveProfile.aspect = next;
-    this.updateCurvePlacement();
+    this.updatePointPlacement();
   }
 
   appendCurvePoint(point: CurvePoint): boolean {
@@ -612,21 +631,21 @@ export class Editor {
       return false;
     }
     this.curvePoints = [...this.curvePoints, [...point]];
-    this.updateCurvePlacement();
+    this.updatePointPlacement();
     return true;
   }
 
   removeLastCurvePoint(): boolean {
     if (!this.isCurvePlacement() || !this.curvePoints.length) return false;
     this.curvePoints = this.curvePoints.slice(0, -1);
-    this.updateCurvePlacement();
+    this.updatePointPlacement();
     return true;
   }
 
   cancelCurvePlacement(): void {
     if (!this.curvePoints.length) return;
     this.curvePoints = [];
-    this.updateCurvePlacement();
+    this.updatePointPlacement();
   }
 
   confirmCurvePlacement(options?: EditOptions): number {
@@ -683,8 +702,88 @@ export class Editor {
     return this.curveCache = { anchor, points, raster, cells };
   }
 
-  private updateCurvePlacement(): void {
+  isTrianglePlacement(): boolean {
+    return this.triangleEnabled && !this.markerTool;
+  }
+
+  setTrianglePlacement(enabled: boolean): void {
+    if (enabled && this.markerTool) this.setMarkerTool(null);
+    if (enabled && this.curveEnabled) this.setCurvePlacement(false);
+    if (enabled === this.triangleEnabled) return;
+    this.commitStroke();
+    this.triangleEnabled = enabled;
+    this.trianglePoints = [];
+    this.updatePointPlacement();
+  }
+
+  setTriangleThickness(thickness: number): void {
+    const next = Number.isFinite(thickness) ? Math.max(1, Math.min(TRIANGLE_MAX_THICKNESS, Math.round(thickness))) : 1;
+    if (next === this.triangleThickness) return;
+    this.triangleThickness = next;
+    this.updatePointPlacement();
+  }
+
+  appendTrianglePoint(point: CurvePoint, options?: EditOptions): boolean {
+    if (!this.isTrianglePlacement() || !isCurvePoint(point) || this.trianglePoints.some((p) => sameCurvePoint(p, point))) return false;
+    if (this.trianglePoints.length < 2) {
+      this.trianglePoints = [...this.trianglePoints, [...point]];
+      this.updatePointPlacement();
+      return true;
+    }
+
+    const { raster, cells } = this.getTrianglePreview(point);
+    if (!raster || raster.degenerate) {
+      this.flash('三角面的三个点不能共线，请另选第三点');
+      return false;
+    }
+    if (raster.limited) {
+      this.flash('三角面范围过大，请减小厚度或调整顶点');
+      return false;
+    }
+
+    this.commitStroke(options);
+    const after = this.activeMaterial.id;
+    const changes: VoxelChange[] = [];
+    for (const [x, y, z] of cells) {
+      if (!this.isFreeCell(x, y, z)) continue;
+      this.project.world.set(x, y, z, after);
+      this.renderer?.markDirty(x, y, z);
+      changes.push({ x, y, z, before: 0, after });
+    }
+    if (changes.length) {
+      this.history.push(changes);
+      this.placementSeed++;
+    }
+    this.cancelTrianglePlacement();
+    if (changes.length) this.captureTimelapse('手动 · 放置三角面', changes, options);
+    return true;
+  }
+
+  removeLastTrianglePoint(): boolean {
+    if (!this.isTrianglePlacement() || !this.trianglePoints.length) return false;
+    this.trianglePoints = this.trianglePoints.slice(0, -1);
+    this.updatePointPlacement();
+    return true;
+  }
+
+  cancelTrianglePlacement(): void {
+    if (!this.trianglePoints.length) return;
+    this.trianglePoints = [];
+    this.updatePointPlacement();
+  }
+
+  private getTrianglePreview(anchor: CurvePoint | null): NonNullable<Editor['triangleCache']> {
+    if (anchor && (!isCurvePoint(anchor) || this.trianglePoints.some((p) => sameCurvePoint(p, anchor ?? undefined)))) anchor = null;
+    if (this.triangleCache && sameCurvePoint(this.triangleCache.anchor ?? undefined, anchor ?? undefined)) return this.triangleCache;
+    const points = anchor ? [...this.trianglePoints, [...anchor] as CurvePoint] : this.trianglePoints;
+    const raster = points.length === 3 ? rasterizeTriangle(points, this.triangleThickness, this.mirrorPositionMapper()) : null;
+    const cells = raster && !raster.degenerate && !raster.limited ? this.placementCells(raster.cells) : [];
+    return this.triangleCache = { anchor, points, raster, cells };
+  }
+
+  private updatePointPlacement(): void {
     this.curveCache = null;
+    this.triangleCache = null;
     this.renderer?.updateGhost();
     this.schedule();
   }
@@ -750,6 +849,7 @@ export class Editor {
   setRandomPlacement(patch: Partial<RandomPlacementSettings>): void {
     this.randomPlacement = normalizeRandomPlacement({ ...this.randomPlacement, ...patch });
     this.curveCache = null;
+    this.triangleCache = null;
     this.renderer?.setBrush(this.brush);
     this.schedule();
   }
@@ -928,6 +1028,7 @@ export class Editor {
 
   private refreshScene(): void {
     this.curveCache = null;
+    this.triangleCache = null;
     this.renderer?.setWorld(this.project.world);
     this.renderer?.setMaterials(this.project.materials);
     this.renderer?.setMarkers(this.project.markers ?? EMPTY_MARKERS, this.project.settings);
@@ -1154,7 +1255,7 @@ export class Editor {
   /** Replaces the mirror generator selection with one preview update. */
   setMirrorAxes(axes: MirrorAxes): void {
     this.mirror = { ...axes };
-    this.updateCurvePlacement();
+    this.updatePointPlacement();
     if (!this.curveEnabled) this.renderer?.setBrush(this.brush);
   }
 
@@ -1250,7 +1351,11 @@ export class Editor {
     this.curveClosed = false;
     this.curveProfile = defaultCurveToolProfile();
     this.curvePoints = [];
+    this.triangleEnabled = false;
+    this.triangleThickness = 1;
+    this.trianglePoints = [];
     this.curveCache = null;
+    this.triangleCache = null;
     this.renderer?.setMarkerTool(null);
     this.captureNext = false;
     this.recordTimelapse = false;

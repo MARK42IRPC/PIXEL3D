@@ -4,6 +4,8 @@ import { MAX_KERNEL_RADIUS, MAX_OFFSET_DISTANCE, OFFSET_DIRECTIONS } from '../..
 import type { Op } from '../ops';
 import { CURVE_MAX_POINTS, CURVE_MAX_RADIUS, CURVE_MODES, CURVE_RADIUS_INTERPOLATIONS, CURVE_SECTIONS } from '../../core/curve';
 
+import { TRIANGLE_MAX_THICKNESS } from '../../core/triangle';
+
 export const MAX_OPS = 256;
 export const MAX_BATCH_WORK = 10_000_000;
 const MAX_OP_WORK = 2_000_000;
@@ -107,6 +109,7 @@ const schemas: Record<Op['op'], [Fields, Fields?]> = {
   curve: [{ type: choice(...CURVE_MODES), points: list(xyz, 2, CURVE_MAX_POINTS), radius: int(0, CURVE_MAX_RADIUS) },
     { ...protect, closed: bool, mat, mode: choice('replace', 'fill', 'place', 'clear'), endRadius: int(0, CURVE_MAX_RADIUS),
        interpolation: choice(...CURVE_RADIUS_INTERPOLATIONS), section: choice(...CURVE_SECTIONS), aspect: number(0.25, 2) }],
+  triangle: [{ points: list(xyz, 3) }, { ...protect, thickness: int(1, TRIANGLE_MAX_THICKNESS), mat, mode: choice('replace', 'fill', 'clear') }],
   rotate: [{ box, axis: rotationAxis, pivot: xyz, turns: int(0, 3) }, protect],
   radialArray: [{ box, axis: rotationAxis, pivot: xyz, count: int(1, 64) },
     { ...protect, sweep: number(-360, 360), collision: choice('skip', 'replace', 'error') }],
@@ -164,6 +167,14 @@ function work(op: Op, terrainArea: number): number {
         + (op.closed ? span(op.points[0], op.points[op.points.length - 1]) + 1 : 0);
       return Math.min(300_000, steps * (side(op.radius) ** 3 + 2));
     }
+    case 'triangle': {
+      const thickness = op.thickness ?? 1;
+      const spans = [0, 1, 2].map((axis) => {
+        const values = op.points.map((p) => p[axis]);
+        return Math.max(...values) - Math.min(...values) + thickness + 2;
+      }).sort((a, b) => b - a);
+      return Math.min(350_001, spans[0] * spans[1] * Math.ceil(2 * thickness + 5));
+    }
     case 'rotate': return 4 * boxVolume(boxFrom(op.box));
     case 'radialArray': return (2 * op.count + 1) * boxVolume(boxFrom(op.box));
     case 'ellipsoid': return op.radii.reduce((n, r) => n * side(r * (1 + (op.noise ?? 0))), 1);
@@ -200,6 +211,10 @@ export function validateOp(value: unknown, terrainArea = 0): { op: Op; work: num
     if (op.mode !== 'clear' && op.mat === undefined) fail('curve.mat', '放置曲线时需要材质（清除请用 mode:clear）');
     if (op.mode !== 'clear' && op.mat === 'air') fail('curve.mat', '清除请用 mode:clear');
     if (op.mode === 'clear' && op.mat !== undefined && op.mat !== 'air') fail('curve.mat', '清除模式不使用材质');
+  }
+  if (op.op === 'triangle') {
+    if (op.mode === 'clear' && op.mat !== undefined) fail('triangle.mat', '清除模式不使用材质');
+    if (op.mode !== 'clear' && (op.mat === undefined || op.mat === 'air')) fail('triangle.mat', '放置三角面需要非空气材质');
   }
   if (op.op === 'radialArray' && op.sweep === 0 && op.count > 1) fail('radialArray.sweep', '多件阵列的扫掠角不能为零');
   if (op.op === 'editEmpty' && op.name === undefined && op.rotation === undefined && op.anchor === undefined) fail('editEmpty', '需要 name、rotation 或 anchor');

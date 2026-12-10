@@ -18,6 +18,7 @@ import {
   CURVE_MODES, CURVE_RADIUS_INTERPOLATIONS, CURVE_SECTIONS,
   type CurveMode, type CurveRadiusInterpolation, type CurveSection,
 } from '../core/curve';
+import { TRIANGLE_MAX_THICKNESS } from '../core/triangle';
 import { MAX_KERNEL_RADIUS, MAX_OFFSET_DISTANCE, OFFSET_DIRECTIONS, type RandomPlacementSettings } from '../core/randomPlacement';
 import { MARKER_TOOLS, normalizeEmptyMarkerName, type EmptyMarker, type MarkerCell, type MarkerTool } from '../core/markers';
 export const MARKER_TOOL_LABELS: Record<MarkerTool, string> = {
@@ -48,7 +49,7 @@ const CURVE_INTERPOLATION_LABELS: Record<CurveRadiusInterpolation, string> = {
   linear: '线性', 'ease-in': '缓入', 'ease-out': '缓出', smoothstep: '平滑过渡',
 };
 
-const DIAGRAMS: Record<BrushShape | 'curve' | CurveMode | MarkerTool, string> = {
+const DIAGRAMS: Record<BrushShape | 'curve' | 'triangle' | CurveMode | MarkerTool, string> = {
   empty: 'M20 5 32 16 20 27 8 16 20 5Zm0 0v22M8 16h24m0 0 5-4m-5 4 5 4',
   origin: 'M20 6 29 11v10l-9 5-9-5V11l9-5Zm-9 5 9 5 9-5m-9 5v10m0-20V2m9 19 7 4m-25-4-7 4',
   mirror: 'M20 3v26M15 7 5 16l10 9V7Zm10 0 10 9-10 9V7Z',
@@ -58,6 +59,7 @@ const DIAGRAMS: Record<BrushShape | 'curve' | CurveMode | MarkerTool, string> = 
   sphere: 'M20 4a12 12 0 1 1 0 24 12 12 0 0 1 0-24Zm0 0c8 0 8 24 0 24s-8-24 0-24ZM8 16h24',
   cube: 'M20 3 33 10.5v12L20 30 7 22.5v-12L20 3ZM7 10.5 20 18l13-7.5M20 18v12M13.5 6.75l13 7.5v12m0-19.5-13 7.5v12M7 16.5l13 7.5 13-7.5',
   curve: 'M4 24C13 24 13 7 23 7s8 13 13 13M4 22v4m32-8v4',
+  triangle: 'M7 24 19 5l14 19H7Zm7-1 5-8 6 8M19 3v4M5 24h4m22 0h4',
   linear: 'M4 24 15 9l12 12 9-8M4 22v4m32-15v4',
   bezier: 'M4 24C13 7 27 7 36 24m-32 0 11-15m10 0 11 15',
   'catmull-rom': 'M4 24Q9 24 14 10t11 5 11 8M4 22v4m32-5v4',
@@ -77,7 +79,7 @@ function directionText(locked: boolean, axis: BrushAxis, sign: BrushSign): strin
 
 export function ToolReadout() {
   const state = useEditor();
-  const { brush, curve, markers, markerTool } = state;
+  const { brush, curve, triangle, markers, markerTool } = state;
   if (markerTool) {
     return (
       <div className="tool-readout">
@@ -85,6 +87,15 @@ export function ToolReadout() {
         <span className="tool-chip">{markerTool === 'empty'
           ? <><strong>{markers.empties.length}</strong> 个空对象</>
           : (markerTool === 'mirror' ? markers.mirrorOrigin : markers.origin)?.join(', ') ?? '未放置'}</span>
+      </div>
+    );
+  }
+  if (triangle.enabled) {
+    return (
+      <div className="tool-readout">
+        <span className="tool-chip">三角面</span>
+        <span className="tool-chip">厚度 {triangle.thickness} 格</span>
+        <span className="tool-chip"><strong>{triangle.points.length}</strong> / 3 点</span>
       </div>
     );
   }
@@ -133,7 +144,7 @@ export function BrushSizePanel() {
 
 export function BuildTools({ onEditMarker }: { onEditMarker?(marker: EmptyMarker): void } = {}) {
   const state = useEditor();
-  const { brush, curve, markers, markerTool } = state;
+  const { brush, curve, triangle, markers, markerTool } = state;
   const limit = brushSizeLimit(brush.shape);
   const single = brush.shape === 'single';
   const directional = brush.shape === 'line' || brush.shape === 'plane';
@@ -146,12 +157,13 @@ export function BuildTools({ onEditMarker }: { onEditMarker?(marker: EmptyMarker
         </div>
         <div className="brush-grid brush-build-grid tool-choices">
           {BRUSH_SHAPES.map((shape) => {
-            const active = !markerTool && !curve.enabled && brush.shape === shape;
+            const active = !markerTool && !curve.enabled && !triangle.enabled && brush.shape === shape;
             return (
               <button key={shape} type="button" className={`brush-option${active ? ' is-active' : ''}`}
                 aria-pressed={active} onClick={() => {
                   editor.setMarkerTool(null);
                   if (curve.enabled) editor.setCurvePlacement(false);
+                  if (triangle.enabled) editor.setTrianglePlacement(false);
                   editor.setBrushShape(shape);
                 }}>
                 <ToolDiagram kind={shape} />
@@ -167,6 +179,11 @@ export function BuildTools({ onEditMarker }: { onEditMarker?(marker: EmptyMarker
             <ToolDiagram kind="curve" />
             <span className="brush-option-label">曲线</span>
           </button>
+          <button type="button" className={`brush-option${triangle.enabled ? ' is-active' : ''}`}
+            aria-pressed={triangle.enabled} onClick={() => editor.setTrianglePlacement(true)}>
+            <ToolDiagram kind="triangle" />
+            <span className="brush-option-label">三角面</span>
+          </button>
           {MARKER_TOOLS.map((tool) => (
             <button key={tool} type="button" className={`brush-option${markerTool === tool ? ' is-active' : ''}`}
               aria-pressed={markerTool === tool} onClick={() => {
@@ -179,7 +196,7 @@ export function BuildTools({ onEditMarker }: { onEditMarker?(marker: EmptyMarker
         </div>
       </section>
 
-      {markerTool ? null : curve.enabled ? <CurveParameters curve={curve} /> : single ? null : (
+      {markerTool ? null : triangle.enabled ? <TriangleParameters triangle={triangle} /> : curve.enabled ? <CurveParameters curve={curve} /> : single ? null : (
         <>
           <section className="brush-section">
             <div className="brush-section-head">
@@ -228,7 +245,7 @@ export function BuildTools({ onEditMarker }: { onEditMarker?(marker: EmptyMarker
         </>
       )}
       {!markerTool && <RandomPlacementParameters settings={state.randomPlacement} />}
-      {!markerTool && !curve.enabled && <footer className="brush-footer">笔刷覆盖 <strong>{state.brushCells.toLocaleString()} 格</strong></footer>}
+      {!markerTool && !curve.enabled && !triangle.enabled && <footer className="brush-footer">笔刷覆盖 <strong>{state.brushCells.toLocaleString()} 格</strong></footer>}
       {(markerTool || markers.origin || markers.mirrorOrigin || markers.empties.length > 0) && (
         <section className="brush-section">
           <div className="brush-section-head">
@@ -277,6 +294,25 @@ function EmptyMarkerName({ name, cell, onEdit }: { name: string; cell: MarkerCel
       {onEdit && <button type="button" className="small-button" aria-label={`编辑空对象 ${name}`} onClick={onEdit}>编辑</button>}
       {rejected && <span className="marker-name-error" role="status">名称无效或已被使用</span>}
     </form>
+  );
+}
+
+function TriangleParameters({ triangle }: { triangle: ReturnType<typeof useEditor>['triangle'] }) {
+  return (
+    <section className="brush-section">
+      <div className="brush-section-head">
+        <h3 className="brush-section-title">三角面</h3>
+        <span className="brush-section-note">{triangle.points.length} / 3 点</span>
+      </div>
+      <p className="brush-section-note">右键选择三个不共线的点；第三点自动建面。</p>
+      <label className="brush-section-note" htmlFor="triangle-thickness">厚度（格）</label>
+      <NumberSlider id="triangle-thickness" label="三角面厚度" min={1} max={TRIANGLE_MAX_THICKNESS}
+        value={triangle.thickness} onChange={(value) => editor.setTriangleThickness(value)} />
+      <div className="curve-actions">
+        <button type="button" className="small-button" disabled={!triangle.points.length} onClick={() => editor.removeLastTrianglePoint()}>撤销末点</button>
+        <button type="button" className="small-button" disabled={!triangle.points.length} onClick={() => editor.cancelTrianglePlacement()}>清空控制点</button>
+      </div>
+    </section>
   );
 }
 

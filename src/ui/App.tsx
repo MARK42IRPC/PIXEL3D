@@ -58,7 +58,7 @@ export function App() {
         if (!event.repeat) editor.toggleMarkerHotbar();
         return;
       }
-      const { curve, brush, cameraMode, markerTool, markerHotbar, markers, hovered } = editor.getSnapshot();
+      const { curve, triangle, brush, cameraMode, markerTool, markerHotbar, markers, hovered } = editor.getSnapshot();
       if (event.code === 'KeyR' && !event.ctrlKey && !event.metaKey && !event.altKey) {
         if (event.repeat) return;
         if (hovered?.marker === 'empty') {
@@ -69,7 +69,7 @@ export function App() {
             return;
           }
         }
-        if (!markerTool && !curve.enabled && brush.shape !== 'single') editor.cycleBrushAxis();
+        if (!markerTool && !curve.enabled && !triangle.enabled && brush.shape !== 'single') editor.cycleBrushAxis();
         return;
       }
       if (/^Digit[1-9]$/.test(event.code) && !event.ctrlKey && !event.metaKey && !event.altKey) {
@@ -85,10 +85,13 @@ export function App() {
           if (event.code === 'KeyN') editor.confirmCurveRemoval();
           else editor.confirmCurvePlacement();
         }
+      } else if (triangle.enabled && event.code === 'Backspace') {
+        event.preventDefault();
+        if (!event.repeat) editor.removeLastTrianglePoint();
       } else if (curve.enabled && event.code === 'Backspace') {
         event.preventDefault();
         if (!event.repeat) editor.removeLastCurvePoint();
-      } else if (!markerTool && !curve.enabled && brush.shape !== 'single' && event.code === 'KeyC' && !event.ctrlKey && !event.metaKey) {
+      } else if (!markerTool && !curve.enabled && !triangle.enabled && brush.shape !== 'single' && event.code === 'KeyC' && !event.ctrlKey && !event.metaKey) {
         if (!event.repeat) editor.cycleBrushAnchor();
       } else if (event.code === 'KeyL' && !event.ctrlKey && !event.metaKey) {
         if (!event.repeat) openPage('tools');
@@ -132,7 +135,7 @@ export function App() {
 }
 
 function ShortcutBar() {
-  const { locked, cameraMode, curve, brush, markerTool, markerHotbar, hovered, canUndo, canRedo } = useEditor();
+  const { locked, cameraMode, curve, triangle, brush, markerTool, markerHotbar, hovered, canUndo, canRedo } = useEditor();
   const hints: [string, string][] = [['E', '菜单']];
   if (cameraMode === 'orbit') hints.push(['拖动', '环绕'], ['滚轮', '缩放']);
   else if (!locked) hints.push(['点击画面', '开始建造']);
@@ -141,6 +144,9 @@ function ShortcutBar() {
     hints.push(['左键', markerTool ? '移除标记 / 拆除体素' : '拆除']);
     if (markerTool) {
       hints.push(['右键', `放置${MARKER_TOOL_LABELS[markerTool]}`]);
+    } else if (triangle.enabled) {
+      hints.push(['右键', triangle.points.length === 2 ? '选第三点并建面' : '加控制点']);
+      if (triangle.points.length) hints.push(['Backspace', '移除末点']);
     } else if (curve.enabled) {
       if (curve.points.length < CURVE_MAX_POINTS) hints.push(['右键', '加控制点']);
       if (curve.points.length) hints.push(['Y', '沿曲线放置'], ['N', '沿曲线消除'], ['Backspace', '移除末点']);

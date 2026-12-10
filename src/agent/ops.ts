@@ -3,6 +3,7 @@ import { markerCellKey } from '../core/markers';
 import { boxFrom, normalizeBox, unionBox, type Box3, type Vec3 } from './geometry';
 import { describeOpParameters, validateOp, MAX_BATCH_WORK, MAX_OPS, type ParameterSchema } from './recipes/opSchema';
 import { rasterizeCurve, type CurveMode, type CurveProfile } from '../core/curve';
+import { rasterizeTriangle } from '../core/triangle';
 import { arrayRegion, markerKeys, rotateRegion, type ArrayCollision, type RotationAxis } from './rotationOps';
 import type { VoxelBuilder } from './builder';
 import { applyMarkerOp, type MarkerOp } from './markers';
@@ -34,6 +35,7 @@ export type Op = { capture?: boolean; captureLabel?: string } & (
   | { op: 'cylinder'; base: number[]; radius: number; height: number; mat: string; topRadius?: number; innerRadius?: number; axis?: 0 | 1 | 2; noise?: number; seed?: number; mode?: OpMode; protect?: boolean }
   | { op: 'line'; from: number[]; to: number[]; radius: number; mat: string; mode?: OpMode; protect?: boolean }
   | (CurveProfile & { op: 'curve'; type: CurveMode; points: number[][]; radius: number; closed?: boolean; mat?: string; mode?: OpMode | 'place' | 'clear'; protect?: boolean })
+  | { op: 'triangle'; points: number[][]; thickness?: number; mat?: string; mode?: OpMode | 'clear'; protect?: boolean }
   | { op: 'rotate'; box: number[]; axis: RotationAxis; pivot: number[]; turns: number; protect?: boolean }
   | { op: 'radialArray'; box: number[]; axis: RotationAxis; pivot: number[]; count: number; sweep?: number; collision?: ArrayCollision; protect?: boolean }
   | { op: 'disc'; center: number[]; radius: number; mat: string; innerRadius?: number; axis?: 0 | 1 | 2; edgeNoise?: number; seed?: number; mode?: OpMode; protect?: boolean }
@@ -221,6 +223,19 @@ function runOp(builder: VoxelBuilder, op: Op, terrain: TerrainState | null, save
           mode: op.mode === 'fill' ? 'fill' : 'replace', protect: op.protect,
           skip: (x, y, z) => markers.has(markerCellKey(x, y, z)),
         }).region;
+      }
+      break;
+    }
+    case 'triangle': {
+      const { cells, limited, degenerate } = rasterizeTriangle(op.points.map((point) => vector(point, 'points')), op.thickness);
+      if (degenerate) throw new Error('三角面的三个点不得重合或共线');
+      if (limited) throw new Error('三角面超出栅格预算，请缩小尺寸或减薄');
+      if (op.mode === 'clear') {
+        result = builder.clear(cells, { protect: op.protect }).region;
+      } else {
+        const markers = markerKeys(builder);
+        result = builder.paint(cells, op.mat!, { mode: op.mode ?? 'replace', protect: op.protect,
+          skip: (x, y, z) => markers.has(markerCellKey(x, y, z)) }).region;
       }
       break;
     }
@@ -576,6 +591,7 @@ const OP_DESCRIPTIONS: Record<Op['op'], string> = {
   cylinder: '圆柱/圆台/圆筒环',
   line: '粗线段（枝干/藤蔓）',
   curve: '粗曲线（closed 闭合与 endRadius 变半径互斥；interpolation 按弧长；section 可选圆/方/矩形/椭圆，aspect 为矩形或椭圆的第二/第一半轴比；默认 replace，place 同 replace；非 clear 需 mat；放置避开标记）',
+  triangle: '三个非共线点构成的实心三角面；thickness 默认 1 格，沿法线扩展，偶数厚度向主轴正向偏半格；非 clear 需 mat',
   disc: '单层圆盘/圆环（叶/甲板/星环）',
   clear: '清空盒内体素',
   flatten: '整列压平到某高度',
